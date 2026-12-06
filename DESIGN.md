@@ -136,6 +136,29 @@ the final sector can simply be repeated.
 | **erase / write of sector 0**              | **unrecoverable without a cable** (inherent: every ESPHome OTA has it too)  |
 | after sector 0                              | eboot + ESPHome boot                                                         |
 
+## Spike 1 results (rig, 2026-12-06)
+
+A hello-world stub (plain `0xE9` image, 896 bytes, ROM functions only) plus a 1 KB
+test payload, packaged as a stock-style zip and delivered with `/ota?url=`:
+
+- The stock updater accepts a package whose `fw` part is our slot image. It wrote
+  it byte-identical to the idle slot (slot 1 at `0x108000`) and recorded its size
+  in the boot config (`roms_sizes[1] = 0x4430`).
+- `roms_sizes[0] = 0xB2FF0`: the firmware-size limit is **733,168 bytes**.
+- rboot validated and started our image. The boot config at that point:
+  `current=1 previous=0 first_boot=1 attempts=1 fw_updated=1`.
+- The stub runs fine from RAM: stack at `0x3ffffff0`, `ets_printf` and `SPIRead`
+  work, and it can read the boot config and find its own payload header.
+- After the stock-initiated reset the APB clock is 80 MHz. rboot's own messages
+  come out garbled (its divider guess is wrong), so the stub must set the UART
+  divider itself: `uart_div_modify(0, 80000000 / 115200)`.
+- The hardware watchdog resets a spinning stub after about 28 seconds. rboot then
+  sees an unconfirmed first boot and falls back to the stock firmware, which
+  starts normally. A hung stub therefore recovers by itself.
+
+Not yet exercised: `SPIWrite` / `SPIEraseSector` from the stub, SHA-256, the slot 0
+case (needs stock to run from slot 1 first), and the install itself.
+
 ## Test plan
 
 1. **Spike on the rig first.** A hello-world stub (plain `0xE9` image, prints a
@@ -159,11 +182,10 @@ the final sector can simply be repeated.
 
 ## Open questions
 
-- Does the stock updater enforce a size limit below 733,184 bytes, and does it
-  accept a manifest with a modified `fw` part?
-- CPU, cache, watchdog and interrupt state when rboot jumps to the entry point;
-  stack pointer setup; whether `SPIRead/SPIWrite/SPIEraseSector` behave in that
-  state exactly as they do for eboot.
+- (answered, spike 1) The stock updater accepts a modified `fw` part; the size limit
+  is 733,168 bytes.
+- (partly answered, spike 1) State at the entry point is fine for `SPIRead` and
+  `ets_printf`; `SPIWrite` / `SPIEraseSector` still to be checked.
 - What the relocation step should write into `previous_rom`, `is_first_boot`,
   `boot_attempts` and `fw_updated`.
 - Whether the package may omit the `fs` part or carry a blank one.

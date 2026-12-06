@@ -1,0 +1,8 @@
+build/
+logs/
+*.zip
+*.bin
+*.elf
+*.map
+*.o
+__pycache__/
