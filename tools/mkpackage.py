@@ -25,6 +25,9 @@ def minimal(app: str, version: str, image: bytes, fw_addrs=(0x8000, 0x108000), f
         "name": app,
         "version": version,
         "platform": "esp8266",
+        # The 2019 firmware's updater rejects a manifest without these two (newer firmware ignores them).
+        "build_id": "20260101-000000/shelly-gen1-esphome",
+        "build_timestamp": "2026-01-01T00:00:00Z",
         "parts": {
             "fw": {"src": f"{app}.bin", "size": len(image), "cs_sha1": hashlib.sha1(image).hexdigest()},
             "fs": {"src": "fs.bin", "size": len(fs), "cs_sha1": hashlib.sha1(fs).hexdigest()},

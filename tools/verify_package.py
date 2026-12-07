@@ -28,6 +28,9 @@ def verify(path: str, app: str | None = None, import_url: str | None = None) -> 
         problems.append(f"folder {prefix!r} does not match name-version")
     if m.get("platform") != "esp8266":
         problems.append("platform is not esp8266")
+    for k in ("build_id", "build_timestamp"):
+        if k not in m:
+            problems.append(f"manifest lacks {k} (the 2019 firmware's updater rejects the package without it)")
     parts = m["parts"]
     for key in ("fw", "fs"):
         if not all(k in parts.get(key, {}) for k in ("addr", "addr1")):

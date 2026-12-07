@@ -8,7 +8,7 @@ what DESIGN.md already records; inspect live state before acting on a device.
 ## Converting a device (as an agent)
 1. Get the model code: `curl http://<ip>/shelly` (field `type`, e.g. `SHSW-25`). Check it is listed in
    `http://shelly.frim.nl/packages.json` with status `verified` or `untested` (never `excluded`).
-2. Check the stock firmware is 1.10 or newer (`fw` in the same reply) and that the device is mains powered.
+2. Check the stock firmware is one that was tested (1.10 to 1.14, or the 2019 factory build; otherwise let the Shelly update itself first) (`fw` in the same reply) and that the device is mains powered.
 3. Trigger: `curl "http://<ip>/ota?url=http://shelly.frim.nl/<MODEL>.zip"` (the stock updater needs plain HTTP; if the
    device has a login, add `-u user:pass`). Then poll `http://<ip>/shelly`: it disappears for about a minute. Success is
    an access point `Shelly Setup` and, once the owner entered Wi-Fi, an mDNS `_esphomelib._tcp` service named
@@ -23,8 +23,9 @@ what DESIGN.md already records; inspect live state before acting on a device.
 - `scripts/` (flashing model layouts, forward and restore tests, manifest probing) need the author's bench: a spare
   ESP8266 on a serial port. Do not run them elsewhere without reading them; they erase flash.
 - Package facts that were found by testing and must not be "simplified" (details in DESIGN.md): the manifest needs
-  `name` (the model's app name, which is also the first token of the updater's User-Agent), `version`, `platform`, a `fw`
-  part and a tiny `fs` part with `cs_sha1`; the `fw` and `fs` parts both carry `addr` and `addr1` (all four, always: needed when the package lands in slot 0, and half of them breaks it); the zip
+  `name` (the model's app name, which is also the first token of the updater's User-Agent; the 2019 firmware sends no
+  User-Agent), `version`, `platform`, `build_id` and `build_timestamp` (the 2019 firmware's updater rejects the package
+  without them), a `fw` part and a tiny `fs` part with `cs_sha1`; the `fw` and `fs` parts both carry `addr` and `addr1` (all four, always: needed when the package lands in slot 0, and half of them breaks it); the zip
   lists manifest, fw file, fs file in that order; the updater reads plain HTTP only, needs `Content-Length`, accepts 200
   or 206, follows redirects, rejects chunked and `https://`.
 - The packages must never contain Shelly firmware, Wi-Fi credentials or anything private. `tools/verify_package.py` and

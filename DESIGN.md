@@ -336,9 +336,16 @@ Also measured on the bench, replaying the unit's own 2019 image:
 - Shelly's own update from the 2019 firmware to 1.14.0 works (about 20 s) and **does not touch the bootloader**:
   sector 0 is byte-identical afterwards (`rBoot v1.2.1 - richardaburton@gmail.com`); the update writes 1.14.0 into slot 1,
   sets `roms_sizes[1]` and flips `current_rom` to 1.
-- The 2019 firmware itself still rejects the package, also with all four addresses. A manifest in the layout of
-  Shelly's 1.5.6 package (extra parts and files as shipped) is accepted. So for firmware older than 1.10 the advice stays:
-  update with Shelly's own updater first, then convert.
+- The 2019 firmware's updater needs more than the 1.14 one. Greedy elimination from the manifest layout of Shelly's own
+  1.5.6 package (`scripts/legacy_probe.py`, bench replay of the real unit; the first run had a harness flaw that made some
+  trials fetch nothing, fixed by waiting until the unit offers an update and retrying) found:
+  - **required:** `platform`, `build_id` and `build_timestamp` (any text), and the `addr` of the fs part;
+  - **not needed:** `cs_sha256`, the `boot`, `boot_cfg`, `rf_cal_data` and `sys_params` parts and their files, the fs part's
+    block / erase / page size, `fs_size` and `type`, the fw part's `addr`, and a full-size filesystem (16 bytes is accepted).
+  So one manifest serves both families: the 1.14 minimal manifest with all four addresses plus `build_id` and
+  `build_timestamp` (newer firmware ignores those two). `tools/mkpackage.py` now writes exactly that. It converted the replayed
+  2019 unit **directly**, without the update-first step (sector 0 afterwards: eboot, ESPHome app at `0x1000`), and still
+  converts 1.14 in both landing directions on the bench.
 - A hardware-reset (esptool) test of the stub under the old bootloader stalled mid-install; started the way a real
   update starts it (stock-initiated reset) it works. Treat the hardware-reset result as a test-setup artifact.
 
