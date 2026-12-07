@@ -1,9 +1,10 @@
 # Shelly Gen1 → ESPHome in a single OTA (working title)
 
-Status: design and rehearsal rig only, no code yet. Last updated 2026-12-06.
-Everything under "Verified facts" was read from sources or measured on the rig;
-everything under "Design" and "Recoverability" is reasoning that still has to be
-confirmed in simulation and on the rig.
+Status: working on the rehearsal rig in both directions (stock to ESPHome, and back
+again through an ordinary ESPHome OTA). Not tried on a real Shelly 2.5. Power-cut
+behaviour deliberately not tested (the owner does not care about it for now).
+Last updated 2026-12-07. "Verified facts" and "Results" were read from sources or
+measured on the rig; "Recoverability" is still reasoning from the rboot source.
 
 ## Goal
 
@@ -88,41 +89,67 @@ boots the stock firmware (rBoot v1.2.1-cesanta1, Mongoose OS 2.20.0, SDK
 3.0.6), joins Wi-Fi and answers as `SHSW-25`. Files: `~/rehearsal/shelly25-stock/`.
 Never touch `ttyUSB0` on the server, that is the Zigbee coordinator.
 
-## Design
+## Design (as built)
 
 ### Package
 
-A stock-style OTA zip. Take the official package for the model (fetched at build
-time, never redistributed), keep `manifest.json`, `boot`, `boot_cfg`,
-`rf_cal_data`, `sys_params` and the model's app name, and replace the `fw` part
-with the stub image. Update the `fw` size and checksums in the manifest.
+A stock-style OTA zip. Take the official package for the model (read from a local
+file, never redistributed), keep `manifest.json`, `boot`, `boot_cfg`, `rf_cal_data`,
+`sys_params` and the app name, replace the `fw` part with the slot image and update
+its size and checksums. Give it a version the stock updater has not seen (it ignores
+a package with the running version). `tools/mkslot.py`, `tools/mkpackage.py`.
 
-### Stub image
+### Slot image and stub
 
-A plain `0xE9` ESP8266 image with an IRAM code segment and a DRAM data segment
-and a correct XOR checksum, followed by the payload (the ESPHome `firmware.bin`).
-A descriptor in the stub holds the payload offset, size and SHA-256. The stub
-runs entirely from RAM, so it does not depend on which slot it lands in. It finds
-its own slot from the boot config (`roms[current_rom]`). No Mongoose, no SDK
-startup, ROM functions only.
+`stub image | padding to 0x4000 | "SHFEBLOB" header (version, flags, size, SHA-256) | payload`.
+The stub is a plain `0xE9` ESP8266 image (IRAM code, DRAM data, XOR checksum) that
+runs entirely from RAM with ROM functions only (no Mongoose, no SDK start-up), so it
+does not care which slot it lands in. `stub/core.c` holds the portable logic behind
+a small flash-access interface (tested on the host with a simulated NOR flash);
+`stub/stub.c` binds it to the ROM functions (`SPIRead`, `SPIEraseSector`, `SPIWrite`,
+`ets_printf`).
 
-### Boot sequence (to be confirmed on the rig)
+### Boot sequence (forward path, measured)
 
 1. The stock updater writes the package into the idle slot and flips the boot
-   config (`is_first_boot = 1`).
-2. Boot A: rboot starts the stub as an unconfirmed boot. The stub verifies the
-   payload (read-only). If the package landed in slot 0, it copies itself and the
-   payload into slot 1, then flips the boot config to slot 1 and resets.
-   If it landed in slot 1, it continues directly.
-3. Boot B (running from slot 1): verify again, then install the same way the
-   Mongoose-based migration firmware does: save the new and old sector 0 and
-   boot-config sectors behind the payload, move the image body to `0x2000..`,
-   write the boot-config sector (`0x1000`), then sector 0 last, then reset.
-4. eboot starts the ESPHome app at `0x1000`.
+   config (`is_first_boot = 1`). Stock resets.
+2. rboot starts the stub. One boot does everything:
+   - SHA-256 over the payload in place (about 0.6 s for 375 KB).
+   - If the payload sits in the area the install overwrites (package landed in
+     slot 0), stage a verified copy in the other slot first (about 5 s).
+   - Install: body sectors from `0x2000` up with a read-back after each, then the
+     boot-config sector (`0x1000`), then sector 0 (eboot) last (about 4.6 s).
+3. The stub stops feeding the hardware watchdog and spins; the watchdog resets the
+   chip about 28 s later. eboot starts the ESPHome app at `0x1000`.
 
-Why slot 1: the move to `0x0` overwrites slot 0 (ESPHome occupies up to roughly
-`0x80000`). Running from slot 1 keeps the source intact, so every step before
-the final sector can simply be repeated.
+Total from the `/ota` trigger to ESPHome answering: roughly 45 to 55 s.
+
+Why one boot: an earlier design relocated the whole slot image to slot 1 and reset.
+After a watchdog reset the watchdog stays disarmed, so the second boot, which has to
+end in another watchdog reset, hung.
+
+### Payload kinds
+
+- **Plain**: an ESPHome `firmware.bin`, installed at flash 0.
+- **Segmented** (`FLAG_SEGMENTED`): a table sector (count, staging address,
+  {dest, len} per segment) followed by sector-aligned segments written to arbitrary
+  flash addresses. Used for the restore image.
+
+### Reverse path (ESPHome to stock)
+
+`tools/mkrestore.py` builds one file that the user uploads with a normal ESPHome OTA
+(`esphome upload ... --file restore-stock.bin`):
+
+`eboot sector (from an ESPHome firmware.bin) | stub at 0x1000 | blob at 0x5000 | segmented payload`
+
+ESPHome's updater stages it (gzip), eboot copies it to flash 0 and loads the stub
+from `0x1000`. The stub finds no rboot config (sector 1 is its own image header), so
+it runs "standalone": blob at `0x1000 + 0x4000`, staging address from the table
+(`0x100000`, above every destination), then it writes the stock bootloader (flash
+parameters patched), a blank boot config (rboot writes its defaults on first boot),
+the stock firmware to slot 0 and the factory filesystem to slot 0's filesystem area.
+Stock then boots in its first-run state (Wi-Fi setup access point); the old Wi-Fi
+settings are not kept.
 
 ### Recoverability (reasoning from the rboot source, not yet tested)
 
@@ -136,63 +163,99 @@ the final sector can simply be repeated.
 | **erase / write of sector 0**              | **unrecoverable without a cable** (inherent: every ESPHome OTA has it too)  |
 | after sector 0                              | eboot + ESPHome boot                                                         |
 
-## Spike 1 results (rig, 2026-12-06)
+## Results (rig, 2026-12-06 and 2026-12-07)
 
-A hello-world stub (plain `0xE9` image, 896 bytes, ROM functions only) plus a 1 KB
-test payload, packaged as a stock-style zip and delivered with `/ota?url=`:
+### Spike 1: the stock updater takes our package
 
-- The stock updater accepts a package whose `fw` part is our slot image. It wrote
-  it byte-identical to the idle slot (slot 1 at `0x108000`) and recorded its size
-  in the boot config (`roms_sizes[1] = 0x4430`).
+A hello-world stub (896 bytes) plus a 1 KB payload, packaged as a stock-style zip and
+delivered with `/ota?url=`:
+
+- The stock updater accepts a package whose `fw` part is our slot image and writes
+  it byte-identical to the idle slot, recording its size in the boot config.
 - `roms_sizes[0] = 0xB2FF0`: the firmware-size limit is **733,168 bytes**.
-- rboot validated and started our image. The boot config at that point:
-  `current=1 previous=0 first_boot=1 attempts=1 fw_updated=1`.
-- The stub runs fine from RAM: stack at `0x3ffffff0`, `ets_printf` and `SPIRead`
-  work, and it can read the boot config and find its own payload header.
-- After the stock-initiated reset the APB clock is 80 MHz. rboot's own messages
-  come out garbled (its divider guess is wrong), so the stub must set the UART
-  divider itself: `uart_div_modify(0, 80000000 / 115200)`.
-- The hardware watchdog resets a spinning stub after about 28 seconds. rboot then
-  sees an unconfirmed first boot and falls back to the stock firmware, which
-  starts normally. A hung stub therefore recovers by itself.
+- rboot validates and starts our image from either slot (`current=1 previous=0
+  first_boot=1 attempts=1 fw_updated=1` at that point).
+- The stub runs from RAM: stack at `0x3ffffff0`, `ets_printf`, `SPIRead`,
+  `SPIEraseSector`, `SPIWrite` work.
+- After a stock-initiated reset the APB clock is 80 MHz and rboot's own messages come
+  out garbled, so the stub sets the UART divider itself (`uart_div_modify`).
+- A hung stub recovers by itself: the watchdog resets it, rboot sees an unconfirmed
+  first boot and falls back to the stock firmware.
 
-Not yet exercised: `SPIWrite` / `SPIEraseSector` from the stub, SHA-256, the slot 0
-case (needs stock to run from slot 1 first), and the install itself.
+### Forward path
 
-## Test plan
+- Package landing in slot 1: install in place. Landing in slot 0 (stock first moved
+  to slot 1 with a repack of the official package): stage in slot 1, install. Both end
+  in ESPHome answering on its API port in one OTA.
+- A deliberately flipped payload byte gives `ERR_HASH` and nothing is erased or
+  written (host test).
 
-1. **Spike on the rig first.** A hello-world stub (plain `0xE9` image, prints a
-   marker with ROM `ets_printf`, then idles) delivered through the stock
-   `/ota?url=` path. Answers the biggest unknowns early: does the stock updater
-   accept the package shape, does rboot validate and start our image from both
-   slots, what state is the CPU in at the entry point, and does the first-boot
-   fallback return to stock when the stub never confirms.
-2. **Host simulator.** Compile the stub core for x86 against a flash model
-   (sector erase/write, power cut injected at every flash operation and in the
-   middle of one), a model of rboot (`check_image`, config handling, fallback)
-   and of eboot. Invariant: from every cut point, repeated boots end in ESPHome
-   or stock, except inside the sector-0 window.
-3. **Rig, dry run.** Verify-only mode on the D1 mini.
-4. **Rig, full install** of a minimal ESPHome bootstrap (about 350 KB).
-5. **Rig, fault injection** with a smart plug (statistical) and, for exact
-   points, a controller that cuts the board's supply after N flash operations.
-6. **Reverse path.** Restore stock by an ordinary ESPHome OTA upload of a crafted
-   flash image (bootloader + stock firmware + filesystem, gzip if needed).
-7. Only then a real Shelly 2.5, with a full flash backup taken over serial first.
+### Reverse path
+
+- ESPHome's OTA stages an upload in the top of the flash below 1 MB
+  (`start=0x90000` for a 437 KB upload). That overlaps the stock firmware's slot 0
+  filesystem (`0xBB000..0xFB000`). **A restore image holding only bootloader and
+  firmware leaves stock unable to mount its filesystem** (`SPIFFS mount failed`,
+  `FS init failed`, restart loop). Writing the factory `fs.bin` back fixed it, so the
+  restore image carries the filesystem too.
+- Shelly's `rboot.bin` has blank flash parameters in its header (`0xFF 0xF0`). If
+  written as is, the stock SDK takes the flash for a 512 KB part and saves its system
+  parameters at `0x7C000..0x7FFFF`, inside the firmware, which then crashes in a reset
+  loop. A flasher normally patches the header; `mkrestore.py` sets DIO, 2 MB, 40 MHz.
+- With both fixed: ESPHome OTA of the 934 KB restore image (527 KB gzipped, upload
+  about 8.5 s) leads to stock booting, mounting its filesystem and running. Stub:
+  verify 1.2 s, stage 12.6 s, install 11.6 s, watchdog reset 8.4 s after the stub
+  stops. Flash afterwards equals the official parts (stock only rewrote its
+  filesystem and rboot its config).
+
+### Hardware watchdog
+
+- Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with
+  different timing: about 28 s after a stock-caused reset, about 8 s after an ESPHome
+  reboot (eboot). Writing `0x73` to `0x60000914` feeds it; the stub does that on every
+  flash operation. Without it the standalone stub is reset in the middle of its
+  staging pass; eboot then starts the stub again, which only worked because nothing
+  had been overwritten yet.
+- After a watchdog reset the watchdog stays disarmed: a stub that has already been
+  reset once spins forever, and the restore never finishes. Hence the single boot.
+- An RTC software reset by the stub left the chip unable to boot the new bootloader
+  (hardware and watchdog resets worked), so the stub does not use it.
+
+### Wi-Fi settings on the rig
+
+A golden image of the rig's full 2 MB flash (stock plus the home Wi-Fi settings, so no
+phone step is needed) lives outside the repository (`~/rehearsal/golden/`, contains
+the password). `scripts/rig_restore.sh` rewrites it in about 25 s.
+
+## Test plan and status
+
+1. Spike on the rig: done.
+2. Host simulator: the stub core runs on x86 against a simulated flash
+   (`test/run_host_tests.sh`; installs, staging, tamper, dry run, bad config, restore
+   path, bad tables), with sanitizers. Power-cut injection: **not done by choice**.
+3. Rig, dry run: done (forward, flag in the blob). Restore dry run only on the host.
+4. Rig, full install of a minimal ESPHome bootstrap (375 KB): done, both slots.
+5. Rig, fault injection: skipped by choice.
+6. Reverse path through an ordinary ESPHome OTA: done.
+7. A real Shelly 2.5, with a full flash backup over serial first: not done.
 
 ## Open questions
 
-- (answered, spike 1) The stock updater accepts a modified `fw` part; the size limit
-  is 733,168 bytes.
-- (partly answered, spike 1) State at the entry point is fine for `SPIRead` and
-  `ets_printf`; `SPIWrite` / `SPIEraseSector` still to be checked.
-- What the relocation step should write into `previous_rom`, `is_first_boot`,
-  `boot_attempts` and `fw_updated`.
-- Whether the package may omit the `fs` part or carry a blank one.
-- Differences between the D1 mini (4 MB flash, other flash chip, USB power) and a
-  real Shelly 2.5.
+- Differences between the D1 mini (4 MB flash, other flash chip, USB power) and a real
+  Shelly 2.5, including its actual rboot header and sector contents (take a full
+  flash backup first).
+- Cold-boot case: if the watchdog were not armed when the stub starts, nothing would
+  reset the chip after the install. Not observed in either flow.
+- Faster reset than waiting for the watchdog (28 s forward, 8 s restore).
+- Whether the ESPHome OTA paths other than `esphome upload` (dashboard, web server
+  `/update`) accept the 934 KB restore image; the uncompressed size is above the free
+  sketch space, so it relies on the gzip upload.
+- Keeping the stock Wi-Fi settings across the restore (the stub could carry them
+  over from a backup the user makes before converting).
 - Other Gen1 models: boot-config address `0x7000` instead of `0x1000` (Dimmer 2,
-  Plug S, Bulb, RGBW2 and others), app names, slot addresses.
+  Plug S, Bulb, RGBW2 and others), app names, slot addresses, flash size.
+- Larger ESPHome payloads: forward limit is 733,168 bytes of slot image minus the
+  stub; the staging copy must fit in the other slot.
 
 ## Publishing notes (not decided)
 
