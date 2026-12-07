@@ -95,7 +95,6 @@ class SitePageTests(unittest.TestCase):
         self.assertEqual(pills[1:9], ["Bench"] * 8)
         self.assertEqual(pills[9:], ["Assumed"] * 17)
         self.assertTrue(all(row["href"].endswith(".zip") and "/" not in row["href"] for row in r["rows"]))   # relative links
-        self.assertEqual([g[0] for g in r["options"]], ["Real device", "Bench tested", "Assumed to work"])
 
     def test_the_assumed_devices_wait_behind_one_link(self):
         r = self.run_page()
@@ -105,7 +104,20 @@ class SitePageTests(unittest.TestCase):
         self.assertEqual((m["hidden0"], m["hidden1"], m["hidden2"]), (17, 0, 17))           # shows them, then hides them again
         self.assertEqual((m["label1"], m["label2"]), ("Hide 17 more devices (assumed to work)", m["label"]))
         self.assertEqual(m["colSpan"], 3)
-        self.assertEqual(len(r["options"]), 3)                                               # the model pickers still list all 26
+        self.assertEqual(len(r["options"]), 26)                                              # the model pickers still list all 26
+
+    def test_the_model_menu_is_one_plain_alphabetical_list(self):
+        r = self.run_page()
+        self.assertTrue(r["flatMenu"])                                       # no group headers: "Real device" is not a kind of Shelly
+        names = r["options"]
+        self.assertEqual(len(names), 26)
+        named, unnamed = [n for n in names if not n.startswith("SH")], [n for n in names if n.startswith("SH")]
+        self.assertEqual(names, named + unnamed)                             # friendly names first, the bare codes last
+        self.assertEqual(named, sorted(named, key=lambda n: [int(t) if t.isdigit() else t.lower() for t in __import__("re").split(r"(\d+)", n)]))
+        self.assertIn("Shelly 2.5", names)
+        self.assertFalse(any("(" in n or "SHSW" in n for n in names))        # short labels: nothing wraps in a phone's picker
+        self.assertFalse(any(w in " ".join(names) for w in ("Real device", "Bench", "Assumed")))
+        self.assertEqual(names.index("Shelly 1") < names.index("Shelly 1PM") < names.index("Shelly 2") < names.index("Shelly 2.5"), True)
 
     def test_the_ip_field_takes_commas_and_pasted_urls(self):
         same = "http://192.168.0.95/ota?url=http://shelly.example/SHSW-25.zip"

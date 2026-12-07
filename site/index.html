@@ -145,15 +145,12 @@ const rank = m => TIERS.findIndex(([t]) => t === tier(m));
 const byLabel = (a, b) => label(a).localeCompare(label(b));
 const order = [...names].sort((a, b) => rank(a) - rank(b) || byLabel(a, b));
 
+// The model pickers: one plain alphabetical list of names (the few devices without a friendly name last, by code).
+const pickName = m => pk[m].name || m;
+const pickOrder = [...names].sort((a, b) => (!pk[a].name - !pk[b].name) || pickName(a).localeCompare(pickName(b), undefined, {numeric: true}));
 function fillModels(select) {
   select.innerHTML = '<option value="">Choose the model…</option>';
-  for (const [t, title] of [['real', 'Real device'], ['bench', 'Bench tested'], ['none', 'Assumed to work']]) {
-    const list = order.filter(m => tier(m) === t);
-    if (!list.length) continue;
-    const g = document.createElement('optgroup'); g.label = title;
-    for (const m of list) { const o = document.createElement('option'); o.value = m; o.textContent = label(m); g.appendChild(o); }
-    select.appendChild(g);
-  }
+  for (const m of pickOrder) { const o = document.createElement('option'); o.value = m; o.textContent = pickName(m); select.appendChild(o); }
 }
 const zipsel = document.getElementById('zipmodel');
 fillModels(sel); fillModels(zipsel);

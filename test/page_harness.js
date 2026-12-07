@@ -37,7 +37,8 @@ const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.
     b.listeners.click(); result.more.hidden1 = hiddenNow(); result.more.label1 = b.textContent;
     b.listeners.click(); result.more.hidden2 = hiddenNow(); result.more.label2 = b.textContent;
   }
-  result.options = P.sel.children.map(g => [g.label, g.children.length]);
+  result.options = P.sel.children.map(o => o.textContent);
+  result.flatMenu = P.sel.children.every(c => c.tag === 'option');
   for (const [model, ip] of INPUT.ips) {
     P.sel.value = model; P.ip.value = ip; P.ip.listeners.input();
     result.ips.push({ model, ip, href: P.open_.href || null, status: P.status.textContent, disabled: P.open_.attrs['aria-disabled'] || null });
@@ -47,7 +48,7 @@ const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.
   result.zipSelected = P.zipsel.value;
   P.zipsel.value = 'SHPLG-S'; P.zipsel.listeners.change();                                    // and can be changed on its own
   result.zipLink2 = show(els.getzip.children.find(c => c.tag === 'a') || new El('none'));
-  result.zipOptions = P.zipsel.children.map(g => [g.label, g.children.length]);
+  result.zipOptions = P.zipsel.children.map(o => o.textContent);
   P.zipsel.value = ''; P.zipsel.listeners.change();
   result.zipLinkNone = els.getzip.children.length;
   for (const files of INPUT.steps) {
