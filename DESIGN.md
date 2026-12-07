@@ -359,7 +359,13 @@ a non-standard layout (Plug2), because the stub's staging limit assumes a 2 MB f
 
 1.5.6 and 1.6.0 also ship an older bootloader (`rBoot v1.2.1`, not the Cesanta fork, no second slot
 address in the manifest); from 1.8.0 on the bootloader is the one we test with. Devices that old
-should be updated to current stock first (an ordinary stock update), then converted.
+should be updated to current stock first (an ordinary stock update), then converted. Shelly's packages up to 1.7.0
+carry `rBoot v1.2.1` (plain, one slot, no second-slot address); from 1.8.0 on it is the Cesanta fork with two slots.
+No package says how an update crosses that gap (`boot` is never marked for update), so a unit that shipped before 1.8
+may still have the old bootloader after updating, and with it a different boot-config layout than the stub expects.
+The stub would then stop before writing (invalid config), but the old bootloader may have no fallback to the stock
+slot. Seen in the wild: a Shelly 2.5 reporting firmware build 20190807-153757 on 2026-12-07. Not tested: this needs a
+flash backup of such a unit to rig the bench with.
 The official packages all say `version: 1.0`, which the updater treats as already installed;
 downgrading through the stock updater needs a repacked zip with another version string.
 
