@@ -20,6 +20,7 @@ packages = ["shelly_gen1_esphome"]
 [tool.hatch.build.targets.wheel.force-include]
 "tools/mkslot.py" = "shelly_gen1_esphome/tools/mkslot.py"
 "tools/mkpackage.py" = "shelly_gen1_esphome/tools/mkpackage.py"
+"tools/mkrestore.py" = "shelly_gen1_esphome/tools/mkrestore.py"
 "tools/verify_package.py" = "shelly_gen1_esphome/tools/verify_package.py"
 "tools/models.json" = "shelly_gen1_esphome/tools/models.json"
 "tools/model_info.json" = "shelly_gen1_esphome/tools/model_info.json"

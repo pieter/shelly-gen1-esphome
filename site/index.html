@@ -133,7 +133,9 @@ Do it on a device you can reach, keep the power on while it updates, and do not 
 </details>
 
 <h2 id="back">Going back</h2>
-<p>This site holds no Shelly firmware, so it cannot restore the original. Going back needs Shelly's own firmware file for your model, which Shelly publishes, and a tool from the repository that builds an image you upload with <code>esphome upload --file</code>. Steps: <a href="https://github.com/__REPO__#going-back-to-the-stock-firmware">README</a>. Wi-Fi settings are not kept, so the Shelly starts in its own setup mode.</p>
+<p>This site holds no Shelly firmware, so it cannot restore the original. Going back is one command on a computer that has ESPHome: it fetches Shelly's own firmware package from Shelly, builds the restore image and uploads it through ESPHome:</p>
+<pre>shelly-esphome --restore --model SHSW-25 --yaml your-device.yaml --flash 192.168.1.50</pre>
+<p>Details, a variant for a full backup of your unit, and what comes back: <a href="https://github.com/__REPO__#going-back-to-the-stock-firmware">README</a>. Wi-Fi settings are not kept unless you restore from a backup, so the Shelly starts in its own setup mode.</p>
 
 <h2>Models</h2>
 <p class="legend"><span class="chip real">real device</span> <span class="chip bench">test bench</span> <span class="chip">not tested</span></p>

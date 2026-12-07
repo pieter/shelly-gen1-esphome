@@ -589,9 +589,29 @@ Tested on the bench (D1 mini laid out as the model, stock 1.14.0):
 - On the host, without the container: `--bin` of that firmware with `--flash` and the model read from the device, for
   SHSW-25, SHSW-1, SHPLG-S (boot config at `0x7000`) and SHPLG2-1 (4 MB layout): all converted. A wrong `--model` is refused.
 - The wheel (built with `uv build`) contains the tools and stub sources; `uvx --from <wheel>` ran from another directory and
-  wrote a package that `verify_package.py` accepts. Unit tests (fake Shelly, 16 cases) pass on the host and in the container.
+  wrote a package that `verify_package.py` accepts. Unit tests (fake Shelly, 31 cases with the restore ones) pass on the host and in the container.
 - Not tested: a real Shelly through this command (the web flow was, see above), a Shelly with a login set (`--auth` is
   covered only against the fake), and the 17 models without a bench.
+
+`--restore` (same command): `tools/mkrestore.py` is now a library (`segments_from_official`, `segments_from_image`,
+`build_image`, `upload_room`) with the old command line on top; four images made before and after the refactor (official
+SHSW-25 and SHPLG-S, dry run, from a backup) are byte-identical. The command takes the stock parts from Shelly's package
+(downloaded from `http://firmware.shelly.cloud/gen1/<MODEL>.zip`, which answers on plain HTTP only, or `--stock-zip`) or
+a full backup (`--stock-image`), the boot loader and the size of the running app from the ESPHome firmware (`--yaml`,
+compiled, or `--bin`), and uploads with `esphome upload --file` (so `--flash` needs the device's config for its OTA
+settings). It refuses `--flash` when the gzipped image would not fit below `0xFB000` beside the running app.
+Tested on the bench (container, SHSW-25, stock 1.14.0 converted to ESPHome by the command first):
+- Official package downloaded by the command: the upload (527,741 bytes gzipped) was accepted; the serial log shows the stub
+  standalone, payload SHA-256 ok, staged copy verified, installed, reset through the watchdog, then stock Mongoose OS
+  1.14 mounting its factory filesystem (SPIFFS, 83 KB used) and restarting once. The Wi-Fi settings are gone, as designed.
+- `--stock-image` with the rig's golden backup: after the upload stock answered on `/shelly` at the same address, with the
+  Wi-Fi settings back, and the command reported it (exit 0).
+- A real bug found on the way: with a cached build (`ninja: no work to do`) the command could not find `firmware.bin`,
+  because the device name was read from the model package's nested `project: name:`. Fixed (only the first-level `name:` of
+  `esphome:` counts) and covered by a test with a nested project name and an older firmware of another device beside it.
+- Not tested: restore of a real Shelly through the command, any model other than the SHSW-25 through it (the image logic
+  for the Shelly 1 and Plug S was verified earlier with `mkrestore.py`), a device with an OTA password, and the 4 MB layout
+  (refused).
 
 The stub banner used to print `__DATE__ __TIME__`, which made every build differ in six bytes. It now prints a fixed
 version string; three builds (one a minute later) are byte-identical, and `stubbuild.py` produces the same bytes as the

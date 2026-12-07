@@ -7,7 +7,7 @@ No cable, no cloud account, no Mongoose OS in the middle. Going back to stock is
 (The page is also served over HTTPS; the package download has to be plain HTTP, because the stock updater cannot do HTTPS.)
 
 Want your own firmware, a command line, or to build every byte yourself? See
-[Use your own firmware](#use-your-own-firmware-command-line).
+[Use your own firmware](#use-your-own-firmware-command-line). To go back to stock: [Going back](#going-back-to-the-stock-firmware).
 
 > **Early release.** Converting replaces the firmware. Read [Going back](#going-back-to-the-stock-firmware) first, keep the
 > device powered during the update, and note that it has not been installed in a wall yet.
@@ -20,7 +20,7 @@ Want your own firmware, a command line, or to build every byte yourself? See
 | **A real Shelly 2.5** (factory firmware from August 2019, old bootloader) | Converted straight from the live site; Wi-Fi set up in the *Shelly Setup* portal; adopted in the ESPHome dashboard; full configuration installed over the air. Back to the 2019 firmware two ways (restore image through ESPHome OTA, and Shelly's own updater) and converted again each time. |
 | **Test bench, nine models** | Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni and Duo, on a D1 mini laid out like each model, from stock 1.14. |
 | **Test bench, firmware** | Shelly 2.5 from stock 1.10, 1.11, 1.12, 1.13 and 1.14, and from the 2019 build in either of its two slots. |
-| **Going back** | Verified for the Shelly 2.5, Shelly 1 and Plug S. |
+| **Going back** | Verified for the Shelly 2.5, Shelly 1 and Plug S. On the 2.5 also through `shelly-esphome --restore`, from Shelly's package and from a full backup of the unit. |
 
 Not tested: a unit in a wall switching mains loads; stock builds between the 2019 one and 1.10; losing power during the
 update (left out on purpose); the 17 other models in the list (same layout and updater, but no device); the Shelly 2, 1L,
@@ -109,19 +109,27 @@ someone swapping the whole package: the stock Shelly updater verifies nothing.
 
 ## Going back to the stock firmware
 
-The site cannot offer the original firmware (it is Shelly's). You need your model's official package, which Shelly
-publishes at `http://firmware.shelly.cloud/gen1/<MODEL>.zip` (for example `SHSW-25.zip`), and an ESPHome `firmware.bin` of
-the firmware currently on the device (for its bootloader). Then:
+The site cannot offer the original firmware (it is Shelly's). The command fetches it from Shelly's own server (plain
+HTTP, like the Shelly's own updater; Shelly publishes no checksum), builds the image that puts it back, and uploads it
+through ESPHome's normal OTA:
 
 ```sh
-python3 tools/mkrestore.py --official SHSW-25.zip --esphome-firmware firmware.bin --stub stub.bin -o restore-stock.bin
-esphome upload device.yaml --device <ip> --file restore-stock.bin
+shelly-esphome --restore --model SHSW-25 --yaml kitchen.yaml --flash 192.168.1.50
 ```
 
-`stub.bin` is built by `scripts/build_stub.sh` (or taken from the CI build). Stock comes back in its first-run state, with
-the Wi-Fi setup access point; the old Wi-Fi settings are not kept. The gzipped image (about 500 KiB) has to fit next to the
-running ESPHome app below 1 MB, so apps above roughly 490 KB need a smaller firmware first; `mkrestore.py` warns.
-Not supported for models with the 4 MB layout (Plug2).
+`--yaml` is the config of the ESPHome firmware the Shelly runs now: the command compiles it (cached builds are quick) for
+the boot loader and the size check, and `esphome upload` takes the OTA settings and password from it. Other ways in:
+
+- `--bin firmware.bin --image restore-stock.bin` only writes the image; upload it yourself with
+  `esphome upload kitchen.yaml --device <ip> --file restore-stock.bin`. The image contains Shelly's firmware: keep it private.
+- `--stock-zip FILE` uses an official package you downloaded (`http://firmware.shelly.cloud/gen1/<MODEL>.zip`).
+- `--stock-image FILE` restores a full flash backup you made of that unit (the first 1 MB): its Wi-Fi settings come back,
+  and the command waits for stock to answer on the same address.
+
+Stock otherwise comes back in its first-run state: it opens its own Wi-Fi network (`shelly…-XXXXXX`) and the old Wi-Fi
+settings are gone. The upload (about 520 KiB gzipped) has to fit next to the running ESPHome app below 1 MB, so apps above
+roughly 490 KB need a smaller firmware first; the command refuses instead of trying. Not supported for models with the
+4 MB layout (Plug2). The pieces are `tools/mkrestore.py` and the stub, which the command calls.
 
 ## Repository
 

@@ -23,6 +23,10 @@ shelly-esphome --help`) does steps 1 to 3 above and more: it reads the model fro
 locally built (`--build-stub`) stub, writes a zip (`--zip`) and/or serves it and triggers the stock updater (`--flash IP`).
 It asks before flashing; without a terminal it needs `--yes`, which is the owner's decision, not yours (step 4 above
 applies). Exit code 0 means ESPHome answered on port 6053; 3 to 5 are explained by `--help`.
+`--restore` goes back to stock: `--model` is required (an ESPHome device cannot say which Shelly it is), `--yaml`/`--bin` is
+the ESPHome firmware running now, the official package comes from `firmware.shelly.cloud` (plain HTTP, no checksum) or
+`--stock-zip`, a full backup of the unit works as `--stock-image`, and `--flash IP` needs `--yaml` because it runs
+`esphome upload`. The restore image contains Shelly's firmware: never commit or publish it.
 
 ## Working on the code
 - Host tests (no device): `LOCAL=1 test/run_host_tests.sh`. Everything in `stub/core.c` must keep passing there.

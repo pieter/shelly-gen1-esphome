@@ -31,10 +31,25 @@ def find_esphome(override: str | None = None) -> list[str]:
 
 
 def _device_name(esphome: list[str], yaml: str) -> str | None:
+    """The device's own `esphome: name:` from the resolved config (not a nested one such as `project: name:`)."""
     r = subprocess.run([*esphome, "config", yaml], capture_output=True, text=True)
-    text = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout)
-    m = re.search(r"^esphome:\s*\n(?:[ \t]+.*\n|\s*\n)*?[ \t]+name:\s*['\"]?([^\s'\"]+)", text, re.M)
-    return m.group(1) if m else None
+    lines = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout).splitlines()
+    in_block, indent = False, None
+    for line in lines:
+        if not in_block:
+            in_block = line.rstrip() == "esphome:"
+            continue
+        if not line.strip():
+            continue
+        if not line[0].isspace():
+            break   # the next top-level key
+        if indent is None:
+            indent = len(line) - len(line.lstrip())
+        if len(line) - len(line.lstrip()) == indent:
+            m = re.match(r"name:\s*['\"]?([^\s'\"]+)", line.strip())
+            if m:
+                return m.group(1)
+    return None
 
 
 def _firmware_path(esphome: list[str], yaml: str, started: float) -> str:

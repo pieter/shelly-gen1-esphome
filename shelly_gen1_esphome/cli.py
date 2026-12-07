@@ -7,7 +7,7 @@ import sys
 import tempfile
 import urllib.request
 
-from . import TOOLS_DIR, __version__, esphome_input, ota, stubbuild
+from . import TOOLS_DIR, __version__, esphome_input, ota, restore, stubbuild
 
 import mkpackage  # noqa: E402  (tools/, put on the path by the package)
 import mkslot  # noqa: E402
@@ -16,7 +16,8 @@ import verify_package  # noqa: E402
 DEFAULT_SITE = "https://shelly.frim.nl"
 MAX_PAYLOAD = verify_package.FW_LIMIT - verify_package.BLOB_OFF - verify_package.BLOB_HDR
 # Exit codes: 0 ESPHome is running (or the zip was written), 1 error, 2 usage, then the flash outcomes
-EXIT = {ota.CONVERTED: 0, ota.LEFT_NETWORK: 3, ota.NOT_FETCHED: 4, ota.STILL_STOCK: 5}
+EXIT = {ota.CONVERTED: 0, ota.LEFT_NETWORK: 3, ota.NOT_FETCHED: 4, ota.STILL_STOCK: 5,
+        restore.STOPPED: 0, restore.STOCK_ANSWERS: 0, restore.STOCK_NOT_SEEN: 3, restore.STILL_ESPHOME: 5}
 
 EPILOG = """\
 examples:
@@ -29,9 +30,15 @@ examples:
   Inside the ESPHome container, with the stub built here from source instead of downloaded:
     shelly-esphome --yaml /config/kitchen.yaml --build-stub --flash 192.168.1.50
 
-exit codes: 0 done (ESPHome answered, or the zip is written), 1 error, 3 the Shelly took the package and left the
-network but ESPHome did not answer (normal if the firmware has no Wi-Fi settings), 4 the Shelly never fetched the
-package, 5 the Shelly stayed on stock firmware.
+  Go back to the stock firmware: --yaml/--bin is the ESPHome firmware the Shelly runs now, --model is needed, and
+  Shelly's official package is downloaded (or --stock-zip FILE):
+    shelly-esphome --restore --model SHSW-25 --yaml /config/kitchen.yaml --flash 192.168.1.50
+    shelly-esphome --restore --model SHSW-25 --bin firmware.bin --image restore-stock.bin
+
+exit codes: 0 done (ESPHome answered / the restore started / the file is written), 1 error, 3 the Shelly took the
+package and left the network but ESPHome (or, restoring from a backup, stock) did not answer (normal if the firmware
+has no Wi-Fi settings), 4 the Shelly never fetched the package, 5 the Shelly stayed as it was (stock after a
+conversion, ESPHome after a restore).
 """
 
 
@@ -73,7 +80,7 @@ def resolve_model(code: str, log) -> dict:
     return entry
 
 
-def read_payload(a, log) -> tuple[bytes, str]:
+def read_payload(a, log, limit: bool = True) -> tuple[bytes, str]:
     if a.yaml:
         try:
             path = esphome_input.compile_yaml(a.yaml, a.esphome, log)
@@ -89,7 +96,7 @@ def read_payload(a, log) -> tuple[bytes, str]:
     if len(data) < 0x2000 or data[0] != 0xE9 or data[0x1000] != 0xE9:
         raise CliError(f"{path} is not an ESPHome firmware.bin for an ESP8266 (expected the boot loader at 0 and the "
                        "app at 0x1000). Compile for `esp8266:` and use .esphome/build/<name>/.pioenvs/<name>/firmware.bin")
-    if len(data) > MAX_PAYLOAD:
+    if limit and len(data) > MAX_PAYLOAD:
         raise CliError(f"{path} is {len(data):,} bytes; the stock updater's slot allows at most {MAX_PAYLOAD:,}. "
                        "Remove components or use a smaller build")
     return data, path
@@ -135,13 +142,75 @@ def build_package(stub: bytes, payload: bytes, entry: dict, out: str) -> None:
         raise CliError("the package failed its own check: " + "; ".join(problems))
 
 
-def confirm(model: str, target: str, firmware: str) -> None:
-    msg = f"Replace the firmware of the {model} at {target} with {os.path.basename(firmware)}"
+def confirm(question: str) -> None:
     if sys.stdin.isatty():
-        if input(f"{msg}? Going back needs a computer. [y/N] ").strip().lower() not in ("y", "yes"):
+        if input(f"{question}? [y/N] ").strip().lower() not in ("y", "yes"):
             raise CliError("cancelled")
     else:
-        raise CliError(f"{msg}: not asking (no terminal); add --yes to go ahead")
+        raise CliError(f"{question}: not asking (no terminal); add --yes to go ahead")
+
+
+def run_restore(a, ap, log) -> int:
+    if not a.model:
+        ap.error("--model is needed with --restore (an ESPHome device cannot tell which Shelly it is)")
+    if a.zip:
+        ap.error("--zip is for the package that installs ESPHome; the restore image goes to --image")
+    if not (a.image or a.flash):
+        ap.error("give --image and/or --flash")
+    if a.flash and not a.yaml:
+        ap.error("--flash needs --yaml: `esphome upload` takes the device's OTA settings and password from its config")
+    if a.stock_zip and a.stock_image:
+        ap.error("--stock-zip and --stock-image are alternatives")
+    if a.stub and a.build_stub:
+        ap.error("--stub and --build-stub are alternatives")
+
+    resolve_model(a.model, lambda m: None)   # refuses excluded and unsupported models
+    if not (load_tables()[1].get(a.model) or {}).get("restore"):
+        log(f"note: the restore has been tried on the bench for the Shelly 2.5, Shelly 1 and Plug S; {a.model} uses the same "
+            "stub and layout rules")
+    firmware, path = read_payload(a, log, limit=False)
+    log(f"running:  {path} ({len(firmware):,} bytes), the ESPHome firmware now on the Shelly")
+    try:
+        parts = restore.segments(a.model, a.stock_zip, a.stock_image, log)
+    except restore.RestoreFlowError as e:
+        raise CliError(str(e)) from e
+    stub, how = get_stub(a, log)
+    log(f"stub:     {how}, sha256 {hashlib.sha256(stub).hexdigest()[:16]}...")
+    try:
+        image = restore.build(parts, firmware, stub)
+    except restore.RestoreFlowError as e:
+        raise CliError(str(e)) from e
+    gz, free = restore.room(image, firmware)
+    log(f"image:    {len(image):,} bytes, about {gz // 1024} KiB gzipped for the upload; {free // 1024} KiB free beside the running app")
+    fits = gz <= free
+    if not fits:
+        msg = ("too big for ESPHome's updater next to the running app: first put a smaller ESPHome firmware on the Shelly "
+               "(Wi-Fi and OTA only is about 300 KB), then build the image from that firmware")
+        if a.flash:
+            raise CliError(msg)
+        log(f"warning: {msg}")
+
+    with tempfile.TemporaryDirectory(prefix="shelly-esphome-") as tmp:
+        out = os.path.join(tmp, f"restore-{a.model}.bin")
+        if a.image:
+            out = os.path.join(a.image, f"restore-{a.model}.bin") if os.path.isdir(a.image) else a.image
+        with open(out, "wb") as f:
+            f.write(image)
+        if a.image:
+            log(f"restore image: {out} (it contains Shelly's firmware: keep it private)")
+        if not a.flash:
+            return 0
+        if not a.yes:
+            confirm(f"Put the stock firmware back on the {a.model} at {a.flash}. The ESPHome firmware and its Wi-Fi settings "
+                    "are removed and the Shelly starts its own Wi-Fi network")
+        try:
+            restore.upload(a.yaml, a.flash, out, a.esphome, log)
+        except restore.RestoreFlowError as e:
+            raise CliError(str(e)) from e
+    result = restore.watch(a.flash, expect_stock=bool(a.stock_image), auth=a.auth, log=log)
+    if result == restore.STOPPED:
+        log("Join the Shelly's own Wi-Fi network (named after the model, shelly...-XXXXXX) to set up its Wi-Fi again.")
+    return EXIT[result]
 
 
 def parser() -> argparse.ArgumentParser:
@@ -162,11 +231,17 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--stub-sha256", metavar="HEX", help="require this SHA-256 for the downloaded stub instead of the site's published one")
     g = ap.add_argument_group("output (at least one)")
     g.add_argument("--zip", metavar="PATH", help="write the OTA package here (a file name, or a directory)")
-    g.add_argument("--flash", metavar="IP", help="update the Shelly at IP over the air: serve the package, trigger its stock updater, wait for ESPHome")
+    g.add_argument("--flash", metavar="IP", help="update the Shelly at IP over the air: serve the package, trigger its stock updater, wait for ESPHome "
+                   "(with --restore: upload the restore image to the ESPHome device at IP)")
     g.add_argument("--host", metavar="ADDR", help="the address the Shelly should download from (default: this machine's address towards the Shelly)")
     g.add_argument("--port", type=int, default=0, metavar="N", help="port to serve the package on (default: a free one)")
     g.add_argument("--auth", metavar="USER:PASS", default=os.environ.get("SHELLY_AUTH"), help="the Shelly's login, if set (or the SHELLY_AUTH environment variable)")
     g.add_argument("-y", "--yes", action="store_true", help="do not ask before replacing the Shelly's firmware")
+    g = ap.add_argument_group("going back to stock (--restore): --bin/--yaml is then the ESPHome firmware the Shelly runs now")
+    g.add_argument("--restore", action="store_true", help="build the image that puts the stock firmware back, instead of the package that installs ESPHome")
+    g.add_argument("--stock-zip", metavar="FILE", help="Shelly's official package for the model (default: downloaded from firmware.shelly.cloud, plain HTTP like the Shelly's own updater)")
+    g.add_argument("--stock-image", metavar="FILE", help="instead: a full flash backup of this unit (keeps its Wi-Fi settings; private, it contains Shelly's firmware)")
+    g.add_argument("--image", metavar="PATH", help="write the restore image here (a file name, or a directory); with --flash it is uploaded by `esphome upload`, so --yaml is needed")
     ap.add_argument("--list-models", action="store_true", help="list the model codes and how well each is tested")
     ap.add_argument("--version", action="version", version=f"shelly-esphome {__version__}")
     return ap
@@ -179,6 +254,10 @@ def run(a, ap) -> int:
         return 0
     if bool(a.bin) == bool(a.yaml):
         ap.error("give exactly one of --bin and --yaml")
+    if a.restore:
+        return run_restore(a, ap, log)
+    if a.stock_zip or a.stock_image or a.image:
+        ap.error("--stock-zip, --stock-image and --image belong to --restore")
     if not (a.zip or a.flash):
         ap.error("give --zip and/or --flash")
     if a.stub and a.build_stub:
@@ -212,7 +291,8 @@ def run(a, ap) -> int:
         if not a.flash:
             return 0
         if not a.yes:
-            confirm(model, a.flash, path)
+            confirm(f"Replace the firmware of the {model} at {a.flash} with {os.path.basename(path)}. "
+                    "Going back needs a computer")
         with open(out, "rb") as f:
             data = f.read()
         try:

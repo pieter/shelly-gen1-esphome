@@ -8,6 +8,7 @@ import functools
 import io
 import json
 import os
+import random
 import socket
 import sys
 import tempfile
@@ -174,7 +175,7 @@ class PackagingTests(unittest.TestCase):
 import os, sys
 cmd, yaml = sys.argv[1], sys.argv[2]
 if cmd == "config":
-    print("esphome:\\n  name: kitchen-shelly\\n  friendly_name: Kitchen")
+    print("esphome:\\n  project:\\n    name: shelly-gen1-esphome.bootstrap\\n    version: '1.0'\\n  name: kitchen-shelly\\n  friendly_name: Kitchen\\nwifi:\\n  name: not-this")
 elif cmd == "compile":
     d = os.path.join(os.path.dirname(os.path.abspath(yaml)), ".esphome", "build", "kitchen-shelly", ".pioenvs", "kitchen-shelly")
     os.makedirs(d)
@@ -186,6 +187,29 @@ elif cmd == "compile":
                                    "--model", "SHSW-25", "--zip", out])
         self.assertEqual(rc, 0, stdout + err)
         self.assertEqual(verify_package.verify(out, "switch25"), [])
+
+    def test_yaml_with_a_cached_build_finds_the_old_firmware(self):
+        fake = self.path("fake_esphome2.py", b"""\
+import sys
+if sys.argv[1] == "config":
+    print("esphome:\\n  project:\\n    name: p.q\\n  name: kitchen-shelly")
+""")   # `compile` does nothing: the build directory is up to date
+        yaml = self.path("kitchen.yaml", b"esphome:\n  name: kitchen-shelly\n")
+        d = os.path.join(self.tmp.name, ".esphome", "build", "kitchen-shelly", ".pioenvs", "kitchen-shelly")
+        os.makedirs(d)
+        old = os.path.join(d, "firmware.bin")
+        with open(old, "wb") as f:
+            f.write(fake_firmware())
+        os.utime(old, (1_000_000, 1_000_000))   # long before this run
+        other = os.path.join(self.tmp.name, ".esphome", "build", "other", ".pioenvs", "other")
+        os.makedirs(other)
+        with open(os.path.join(other, "firmware.bin"), "wb") as f:
+            f.write(fake_firmware(seed=9))       # another device's newer build must not be picked
+        out = os.path.join(self.tmp.name, "c.zip")
+        rc, stdout, err = run_cli(["--yaml", yaml, "--esphome", f"{sys.executable} {fake}", "--stub", self.stub,
+                                   "--model", "SHSW-25", "--zip", out])
+        self.assertEqual(rc, 0, stdout + err)
+        self.assertIn(fake_firmware(), zipfile.ZipFile(out).read("switch25-2.0.0/switch25.bin"))
 
 
 class StubDownloadTests(unittest.TestCase):
@@ -275,6 +299,244 @@ class FlashTests(unittest.TestCase):
         self.assertIn("device:   SHSW-25", stdout)
         names = zipfile.ZipFile(io.BytesIO(d.downloaded)).namelist()
         self.assertEqual(names[0], "switch25-2.0.0/manifest.json")
+
+
+def fake_official_zip(path, fw_addr=0x8000, cfg_addr=0x1000):
+    """Shaped like Shelly's official package (one folder, a manifest, boot / boot_cfg / fw / fs parts), with made-up contents."""
+    boot = bytes([0xE9, 4, 0xFF, 0xF0]) + b"\x11" * 4000          # rboot.bin: blank flash parameters in its header
+    rnd = random.Random(7)                                           # incompressible, like the real thing
+    fw = b"STOCKFW" + rnd.randbytes(300_000) + bytes(200_000)       # about 300 KB of it compresses, like the real firmware
+    fs = b"FS" + rnd.randbytes(10_000) + b"\xff" * (262_144 - 10_002)  # a mostly empty filesystem
+    manifest = {"name": "switch25", "version": "1.0", "parts": {
+        "boot": {"src": "rboot.bin", "addr": 0},
+        "boot_cfg": {"src": "rboot_cfg.bin", "addr": cfg_addr, "size": 4096, "fill": 0xFF},
+        "fw": {"src": "switch25.bin", "addr": fw_addr},
+        "fs": {"src": "fs.bin", "addr": 0xBB000, "fs_size": len(fs)}}}
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("switch25-1.0/manifest.json", json.dumps(manifest))
+        z.writestr("switch25-1.0/rboot.bin", boot)
+        z.writestr("switch25-1.0/switch25.bin", fw)
+        z.writestr("switch25-1.0/fs.bin", fs)
+    return boot, fw, fs
+
+
+class RestoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.fw_bytes = fake_firmware(120_000)
+        self.fw = self.path("firmware.bin", self.fw_bytes)
+        self.stub = self.path("stub.bin", FAKE_STUB)
+        self.official = os.path.join(self.tmp.name, "SHSW-25.zip")
+        self.boot, self.stock_fw, self.stock_fs = fake_official_zip(self.official)
+
+    def path(self, name, data):
+        p = os.path.join(self.tmp.name, name)
+        with open(p, "wb") as f:
+            f.write(data)
+        return p
+
+    def args(self, *extra):
+        return ["--restore", "--bin", self.fw, "--stub", self.stub, "--model", "SHSW-25", "--stock-zip", self.official, *extra]
+
+    def test_the_image_is_eboot_stub_and_the_stock_parts(self):
+        out = os.path.join(self.tmp.name, "restore.bin")
+        rc, stdout, err = run_cli(self.args("--image", out))
+        self.assertEqual(rc, 0, stdout + err)
+        img = open(out, "rb").read()
+        self.assertEqual(img[:0x1000], self.fw_bytes[:0x1000])         # the boot loader the device already has
+        self.assertEqual(img[0x1000:0x1004], FAKE_STUB[:4])            # the stub starts at 0x1000
+        self.assertEqual(img[0x5000:0x5008], b"SHFEBLOB")              # its payload header, 0x4000 further on
+        version_flags, size = __import__("struct").unpack("<II", img[0x5008:0x5010])
+        self.assertTrue((version_flags >> 8) & 2)                      # FLAG_SEGMENTED
+        self.assertFalse((version_flags >> 8) & 1)                     # and not a dry run
+        payload = img[0x5000 + 48:0x5000 + 48 + size]
+        count, stage = __import__("struct").unpack("<II", payload[:8])
+        dests = [__import__("struct").unpack("<II", payload[8 + 8 * i:16 + 8 * i])[0] for i in range(count)]
+        self.assertEqual(dests, [0, 0x1000, 0x8000, 0xBB000])          # bootloader, boot config, stock firmware, filesystem
+        self.assertEqual(stage, 0x100000)
+        self.assertIn(self.stock_fw, payload)
+        self.assertIn(self.stock_fs, payload)
+        self.assertNotIn(b"\xff\xf0" + b"\x11" * 4, payload[:0x2000])   # the bootloader's flash parameters were patched
+
+    def test_a_backup_of_the_unit_is_restored_as_it_was(self):
+        backup = bytearray(b"\xff" * 0x200000)
+        backup[0:4] = bytes([0xE9, 4, 2, 0x30])
+        backup[0x8000:0x8008] = b"MYSTOCK!"
+        backup[0xBB000:0xBB006] = b"MYWIFI"
+        out = os.path.join(self.tmp.name, "r2.bin")
+        rc, _, err = run_cli(["--restore", "--bin", self.fw, "--stub", self.stub, "--model", "SHSW-25",
+                              "--stock-image", self.path("backup.bin", bytes(backup)), "--image", out])
+        self.assertEqual(rc, 0, err)
+        img = open(out, "rb").read()
+        self.assertIn(b"MYSTOCK!", img)
+        self.assertIn(b"MYWIFI", img)
+
+    def test_image_into_a_directory_is_named_after_the_model(self):
+        rc, _, _ = run_cli(self.args("--image", self.tmp.name))
+        self.assertEqual(rc, 0)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp.name, "restore-SHSW-25.bin")))
+
+    def test_usage_errors(self):
+        base = ["--restore", "--bin", self.fw, "--stub", self.stub, "--stock-zip", self.official]
+        for args in (base + ["--image", "x"],                                          # no --model
+                     base + ["--model", "SHSW-25"],                                    # no output
+                     base + ["--model", "SHSW-25", "--flash", "127.0.0.1"],            # --flash needs --yaml
+                     base + ["--model", "SHSW-25", "--zip", "x"],                      # --zip is the forward package
+                     base + ["--model", "SHSW-25", "--image", "x", "--stock-image", "y"],
+                     ["--bin", self.fw, "--model", "SHSW-25", "--zip", "x", "--stock-zip", "y"]):   # restore flags without --restore
+            rc, _, _ = run_cli(args)
+            self.assertEqual(rc, 2, args)
+
+    def test_nonstandard_layouts_are_refused(self):
+        odd = os.path.join(self.tmp.name, "odd.zip")
+        fake_official_zip(odd, fw_addr=0x100000)
+        rc, _, err = run_cli(["--restore", "--bin", self.fw, "--stub", self.stub, "--model", "SHSW-25", "--stock-zip", odd, "--image", "x.bin"])
+        self.assertEqual(rc, 1)
+        self.assertIn("not the standard one", err)
+
+    def test_flash_refuses_when_the_upload_cannot_fit_beside_the_running_app(self):
+        big = self.path("big.bin", fake_firmware(900_000))   # a running app of 900 KB leaves almost no room below 1 MB
+        yaml = self.path("dev.yaml", b"esphome:\n  name: x\n")
+        fake = self.path("fake_esphome.py", f"""\
+import os, sys
+if sys.argv[1] == "config":
+    print("esphome:\\n  name: big")
+elif sys.argv[1] == "compile":
+    d = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), ".esphome", "build", "big", ".pioenvs", "big")
+    os.makedirs(d)
+    open(os.path.join(d, "firmware.bin"), "wb").write(open({big!r}, "rb").read())
+""".encode())
+        with mock.patch.object(cli.restore, "upload") as up:
+            rc, _, err = run_cli(["--restore", "--yaml", yaml, "--esphome", f"{sys.executable} {fake}", "--stub", self.stub,
+                                  "--model", "SHSW-25", "--stock-zip", self.official, "--flash", "127.0.0.1", "-y"])
+        self.assertEqual(rc, 1)
+        self.assertIn("too big", err)
+        up.assert_not_called()
+
+    def test_upload_runs_esphome_upload_with_the_image(self):
+        record = os.path.join(self.tmp.name, "argv.json")
+        fake = self.path("fake_esphome.py", f"""\
+import json, sys
+json.dump(sys.argv[1:], open({record!r}, "w"))
+""".encode())
+        restore_py = cli.restore
+        restore_py.upload("/config/kitchen.yaml", "192.168.1.50", "/tmp/img.bin", f"{sys.executable} {fake}", lambda m: None)
+        self.assertEqual(json.load(open(record)), ["upload", "/config/kitchen.yaml", "--device", "192.168.1.50", "--file", "/tmp/img.bin"])
+        failing = self.path("failing.py", b"import sys; sys.exit(3)")
+        with self.assertRaises(cli.restore.RestoreFlowError):
+            restore_py.upload("a.yaml", "1.2.3.4", "i.bin", f"{sys.executable} {failing}", lambda m: None)
+
+    def test_flash_uploads_then_watches(self):
+        yaml = self.path("dev.yaml", b"esphome:\n  name: x\n")
+        fake = self.path("fake_esphome.py", f"""\
+import os, sys
+if sys.argv[1] == "config":
+    print("esphome:\\n  name: dev")
+elif sys.argv[1] == "compile":
+    d = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), ".esphome", "build", "dev", ".pioenvs", "dev")
+    os.makedirs(d)
+    open(os.path.join(d, "firmware.bin"), "wb").write(open({self.fw!r}, "rb").read())
+""".encode())
+        seen = {}
+
+        def fake_upload(yaml_path, device, image, esphome=None, log=print):
+            seen.update(yaml=yaml_path, device=device, size=os.path.getsize(image))
+
+        with mock.patch.object(cli.restore, "upload", fake_upload), \
+                mock.patch.object(cli.restore, "watch", return_value=cli.restore.STOPPED) as watch:
+            rc, stdout, err = run_cli(["--restore", "--yaml", yaml, "--esphome", f"{sys.executable} {fake}", "--stub", self.stub,
+                                       "--model", "SHSW-25", "--stock-zip", self.official, "--flash", "192.168.1.50", "-y"])
+        self.assertEqual(rc, 0, stdout + err)
+        self.assertEqual((seen["yaml"], seen["device"]), (yaml, "192.168.1.50"))
+        self.assertGreater(seen["size"], 400_000)
+        self.assertFalse(watch.call_args.kwargs["expect_stock"])
+
+    def test_flash_asks_first(self):
+        yaml = self.path("dev.yaml", b"x")
+        with mock.patch.object(cli.restore, "upload") as up, mock.patch.object(cli, "read_payload", return_value=(self.fw_bytes, "x")):
+            rc, _, err = run_cli(["--restore", "--yaml", yaml, "--stub", self.stub, "--model", "SHSW-25",
+                                  "--stock-zip", self.official, "--flash", "192.168.1.50"])
+        self.assertEqual(rc, 1)
+        self.assertIn("--yes", err)
+        up.assert_not_called()
+
+    def test_official_package_is_downloaded_when_not_given(self):
+        data = open(self.official, "rb").read()
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200 if self.path == "/gen1/SHSW-25.zip" else 404)
+                body = data if self.path == "/gen1/SHSW-25.zip" else b"no"
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/gen1/{{model}}.zip"
+        out = os.path.join(self.tmp.name, "dl.bin")
+        with mock.patch.object(cli.restore, "OFFICIAL_URL", url):
+            rc, stdout, err = run_cli(["--restore", "--bin", self.fw, "--stub", self.stub, "--model", "SHSW-25", "--image", out])
+            self.assertEqual(rc, 0, stdout + err)
+            self.assertIn("downloading Shelly's official package", stdout)
+            rc, _, err = run_cli(["--restore", "--bin", self.fw, "--stub", self.stub, "--model", "SHSW-1", "--image", out])
+            self.assertEqual(rc, 1)
+            self.assertIn("could not download", err)
+
+
+class WatchTests(unittest.TestCase):
+    def listener(self, close_after=None):
+        """Stands in for ESPHome's API port: accepts connections until closed."""
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(5)
+        self.addCleanup(s.close)
+
+        def accept():
+            while True:
+                try:
+                    s.accept()[0].close()
+                except OSError:
+                    return
+        threading.Thread(target=accept, daemon=True).start()
+        if close_after is not None:
+            threading.Timer(close_after, s.close).start()
+        return s
+
+    def watch(self, port, target="127.0.0.1", **kw):
+        return restore_watch(target, api_port=port, log=lambda m: None, **kw)
+
+    def test_esphome_stops_answering(self):
+        s = self.listener(close_after=0.5)
+        self.assertEqual(self.watch(s.getsockname()[1], expect_stock=False, left_timeout=10), cli.restore.STOPPED)
+
+    def test_esphome_keeps_answering(self):
+        s = self.listener()
+        self.assertEqual(self.watch(s.getsockname()[1], expect_stock=False, left_timeout=2), cli.restore.STILL_ESPHOME)
+
+    def test_stock_answers_after_a_backup_restore(self):
+        s = self.listener(close_after=0.3)
+        d = FakeShelly()
+        self.addCleanup(d.close)
+        self.assertEqual(self.watch(s.getsockname()[1], target=d.target, expect_stock=True, left_timeout=10, stock_timeout=10),
+                         cli.restore.STOCK_ANSWERS)
+
+    def test_stock_never_comes_back(self):
+        s = self.listener(close_after=0.3)
+        d = FakeShelly(model="SHSW-25")
+        d.offline = True
+        self.addCleanup(d.close)
+        self.assertEqual(self.watch(s.getsockname()[1], target=d.target, expect_stock=True, left_timeout=10, stock_timeout=4),
+                         cli.restore.STOCK_NOT_SEEN)
+
+
+restore_watch = cli.restore.watch
 
 
 class StubBuildTests(unittest.TestCase):

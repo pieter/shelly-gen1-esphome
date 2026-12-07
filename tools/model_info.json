@@ -97,6 +97,7 @@
  "SHPLG-S": {
   "app": "shelly-plug-s",
   "name": "Shelly Plug S",
+  "restore": true,
   "status": "verified"
  },
  "SHPLG-U1": {
@@ -133,6 +134,7 @@
  "SHSW-1": {
   "app": "switch1",
   "name": "Shelly 1",
+  "restore": true,
   "status": "verified"
  },
  "SHSW-21": {
@@ -144,6 +146,7 @@
   "app": "switch25",
   "name": "Shelly 2.5",
   "real": true,
+  "restore": true,
   "status": "verified"
  },
  "SHSW-L": {
