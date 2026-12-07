@@ -193,7 +193,9 @@ delivered with `/ota?url=`:
   to slot 1 with a repack of the official package): stage in slot 1, install. Both end
   in ESPHome answering on its API port in one OTA.
 - A deliberately flipped payload byte gives `ERR_HASH` and nothing is erased or
-  written (host test).
+  written (host test). On the rig: the stub reports the mismatch after 0.6 s of
+  verifying and stops feeding the watchdog; 28 s later rboot falls back to the stock
+  slot, which boots and answers on the network again.
 
 ### Reverse path
 
