@@ -1,0 +1,70 @@
+name: Build packages and publish the site
+
+# Compiles the generic ESPHome bootstrap and the stub, builds one OTA package per Shelly Gen1 model
+# (tools/build_site.py, which also verifies every package), and publishes them with the landing
+# page to GitHub Pages (custom domain, plain HTTP allowed: the stock updater cannot use HTTPS).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ESPHOME_VERSION: "2026.10.2"
+  DOMAIN: shelly.frim.nl
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ESPHome (brings esptool and, on first compile, the ESP8266 toolchain)
+        run: pip install "esphome==${ESPHOME_VERSION}"
+
+      - name: Host tests of the stub logic (simulated flash, sanitizers)
+        run: LOCAL=1 test/run_host_tests.sh
+
+      - name: Compile the bootstrap firmware
+        run: |
+          cd bootstrap
+          esphome compile shelly-gen1-bootstrap.yaml
+          cp "$(find .esphome -name firmware.bin | head -1)" ../bootstrap-placeholder.bin
+
+      - name: Build the stub
+        run: LOCAL=1 scripts/build_stub.sh stub stub.c core.c sha256.c
+
+      - name: Build and verify the packages and the page
+        run: |
+          python3 tools/build_site.py --stub build/stub.bin --bootstrap bootstrap-placeholder.bin \
+            --repo "${GITHUB_REPOSITORY}" --domain "${DOMAIN}" -o dist
+          cat dist/SHA256SUMS
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: http://shelly.frim.nl/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

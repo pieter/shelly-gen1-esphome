@@ -1,68 +1,71 @@
-# Shelly Gen1 to ESPHome in one OTA (working title)
+# Shelly Gen1 to ESPHome
 
-Converts a Shelly Gen1 (ESP8266, rboot, Mongoose OS firmware) to ESPHome with a single
-upload through the stock updater, and back again with a single ESPHome OTA upload.
-No Mongoose OS in the converter, no second transfer, no network service while migrating.
+Turn a Shelly Gen1 into an ESPHome device with **one ordinary firmware update** from the Shelly's own web page, and
+back again with one ESPHome OTA upload. No cable, no second flashing step, no Mongoose OS in the middle.
 
-Status: works on the rehearsal board (a D1 mini laid out like a Shelly 2.5, firmware
-1.14.0) in both directions, and in the forward direction for nine ESP8266 models and stock
-firmware 1.10 to 1.14 (see DESIGN.md for the matrix and what could not be tested). **Not yet tried on a real Shelly.** Power-cut behaviour is
-untested. Design, measurements and open questions: [DESIGN.md](DESIGN.md).
+**To convert a device: open <http://shelly.frim.nl>**, pick the model, enter the Shelly's IP address and follow the page.
+(The page is also served over HTTPS; the package download has to be plain HTTP, the stock updater cannot do HTTPS.)
+
+Status: early. Works on a test bench (a D1 mini laid out like each model) in both directions; converted on the bench for
+nine ESP8266 models (Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni, Duo) and for stock firmware 1.10 to 1.14.
+Not tried in a wall, not tried on real Shelly hardware yet. Results, limits and the things that could not be tested:
+[DESIGN.md](DESIGN.md). Not affiliated with Shelly or Allterco.
 
 ## How it works
 
-- `stub/`: a tiny bare-metal image (about 5 KB, ROM functions only) that travels inside a
-  stock-style OTA package together with the ESPHome firmware. The stock updater writes it
-  to the idle slot and rboot starts it. It verifies the payload (SHA-256), stages a copy
-  if the install would overwrite it, installs the ESPHome image at flash 0 (eboot last)
-  and resets through the hardware watchdog. `core.c` is portable and unit-tested on the
-  host, `stub.c` binds it to the ESP8266 ROM.
-- `tools/mkslot.py`, `tools/mkpackage.py`: build the slot image and the stock-style zip. The package
-  needs no Shelly files: `--model SHSW-25` (or `--app switch25`) writes a minimal manifest from
-  `tools/models.json`, which `tools/build_models.py` builds from the official manifests (facts only).
-- `tools/mkrestore.py`: builds the image that goes back, uploaded as an ordinary ESPHome
-  OTA. It carries the stub, the stock bootloader, firmware and factory filesystem.
-  ESPHome's own OTA staging area destroys stock's filesystem, so a plain firmware
-  restore does not boot; this one rewrites it. Stock comes back in its first-run state
-  (Wi-Fi setup access point), so the Wi-Fi settings are not kept.
-  A plain flash image without the stub (same parts, contiguous) also restored stock in
-  one test, see DESIGN.md; the stub variant is the verified-safe one.
-  Limit: the gzipped image (about 516 KiB) has to fit beside the running ESPHome app in
-  the 1 MB map, so apps above roughly 490 KB need a smaller firmware first.
+- The Shelly's stock updater (`http://<ip>/ota?url=...`) fetches a normal-looking package. Its `fw` part is our slot
+  image: a tiny bare-metal **stub** (about 5 KB, ROM functions only) followed by the ESPHome firmware.
+- rboot starts the stub from RAM. It verifies the payload (SHA-256), installs ESPHome at flash 0 (eboot sector last),
+  and resets. ESPHome starts in Wi-Fi setup mode (`Shelly Setup` access point, captive portal).
+- The firmware advertises an `dashboard_import` URL, so the ESPHome dashboard offers to **adopt** it and installs the full
+  configuration for the model (`models/*.yaml`) over the air.
+- The packages contain no Shelly firmware. The stock updater only needs a manifest with the model's app name, a `fw`
+  part and a tiny `fs` part (see DESIGN.md for exactly what it accepts per model).
 
-## Layout
+## Going back to the stock firmware
+
+The site cannot offer the original firmware (it is Shelly's). You need your model's official package, which Shelly
+publishes: `http://firmware.shelly.cloud/gen1/<MODEL>.zip` (for example `SHSW-25.zip`), and an ESPHome `firmware.bin` of
+the firmware currently on the device (for its bootloader). Then:
+
+```sh
+python3 tools/mkrestore.py --official SHSW-25.zip --esphome-firmware firmware.bin --stub stub.bin -o restore-stock.bin
+esphome upload device.yaml --device <ip> --file restore-stock.bin
+```
+
+`stub.bin` is built by `scripts/build_stub.sh` (or taken from the CI build). Stock comes back in its first-run state
+(Wi-Fi setup access point); the old Wi-Fi settings are not kept. The gzipped image (about 500 KiB) has to fit next to the
+running ESPHome app below 1 MB, so apps above roughly 490 KB need a smaller firmware first; `mkrestore.py` warns.
+Verified for Shelly 2.5, Shelly 1 and Plug S; not supported for models with the 4 MB layout (Plug2).
+
+## Repository
 
 | Path | What |
 | --- | --- |
-| `stub/` | stub (`core.c` logic, `stub.c` ROM bindings, `sha256.c`, `stub.ld`) |
-| `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `serial_capture.py` |
-| `test/` | host tests with a simulated NOR flash (`run_host_tests.sh`) |
-| `scripts/` | rig scripts: `build_stub.sh`, `ota_test.sh`, `restore_test.sh`, `rig_restore.sh`, `dump_state.sh` |
-| `DESIGN.md` | verified facts, design, results, open questions |
+| `stub/` | the stub: `core.c` (portable logic, unit-tested on the host), `stub.c` (ESP8266 ROM bindings), `sha256.c` |
+| `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `patch_import_url.py`, `verify_package.py`, `build_site.py`, `build_models.py`; `models.json` (facts per model, from Shelly's manifests), `model_info.json` (names, test status) |
+| `bootstrap/` | the generic first-boot ESPHome firmware (compiled once; the model's adoption URL is patched in per package) |
+| `models/` | adoption packages the ESPHome dashboard includes; `generic.yaml` for models without a template |
+| `site/` | landing page template |
+| `test/` | host tests with a simulated NOR flash |
+| `scripts/` | bench scripts for the author's test rig (D1 mini on a serial port): flashing a model layout, running forward and restore tests |
+| `.github/workflows/site.yml` | CI: tests, compiles, builds and verifies all packages, publishes the site |
+| `DESIGN.md` | verified facts, design, measurements, open questions |
 
-The scripts assume the setup on `m`: the ESPHome container (it has the ESP8266
-toolchain), the rig on `/dev/ttyUSB1` (never `ttyUSB0`, the Zigbee coordinator) and the
-rehearsal files under `~/rehearsal/` (official package, golden flash image with the
-Wi-Fi password; keep those private).
-
-## Quick start (rehearsal board)
+Build and test without any device:
 
 ```sh
-test/run_host_tests.sh                                  # unit tests, simulated flash
-scripts/build_stub.sh stub stub.c core.c sha256.c       # build/stub.bin
-python3 tools/mkslot.py --stub build/stub.bin --payload esphome-firmware.bin -o build/slot.bin
-python3 tools/mkpackage.py --model SHSW-25 --slot-image build/slot.bin -o build/install.zip   # no Shelly files needed
-scripts/rig_restore.sh                                  # board back to stock with Wi-Fi
-scripts/ota_test.sh build/install.zip forward 100       # stock updater -> ESPHome
-python3 tools/mkrestore.py --official SHSW-25.zip --esphome-firmware esphome-firmware.bin \
-    --stub build/stub.bin -o build/restore-stock.bin
-esphome upload device.yaml --device <ip> --file build/restore-stock.bin   # ESPHome -> stock
+LOCAL=1 test/run_host_tests.sh
+pip install esphome==2026.10.2 && (cd bootstrap && esphome compile shelly-gen1-bootstrap.yaml)   # also fetches the ESP8266 compiler
+LOCAL=1 scripts/build_stub.sh stub stub.c core.c sha256.c
+python3 tools/build_site.py --stub build/stub.bin --bootstrap "$(find bootstrap/.esphome -name firmware.bin | head -1)" \
+        --repo pieter/shelly-gen1-esphome --domain shelly.frim.nl -o dist
+python3 tools/verify_package.py dist/SHSW-25.zip --app switch25
 ```
 
-Give each package a version the stock updater has not seen; it ignores the running one.
+For humans and agents alike: [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-Undecided. Suggestion: GPL-3.0-or-later for the stub, MIT for the tools (ESPHome's C++
-is GPLv3, its Python MIT; rboot is MIT and must be credited). Do not redistribute
-Shelly's firmware.
+Not decided yet; until then all rights are reserved. Suggestion: GPL-3.0-or-later for the stub (ESPHome's C++ is GPLv3),
+MIT for the tools. rboot is MIT and must be credited.

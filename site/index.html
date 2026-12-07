@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelly Gen1 to ESPHome</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1b1f23; --muted:#5b6670; --bg:#fff; --card:#f5f7f9; --line:#d5dbe0; --accent:#0b6bcb; --warn:#8a4b00; --warnbg:#fff4e0; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8ecef; --muted:#9aa6b0; --bg:#14181c; --card:#1d2227; --line:#34404a; --accent:#6db3ff; --warn:#ffcf8a; --warnbg:#3a2c12; } }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:44rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
+  h1 { font-size:1.6rem; margin:.2rem 0 .3rem; } h2 { font-size:1.15rem; margin:2rem 0 .5rem; }
+  p, li { margin:.4rem 0; } .muted { color:var(--muted); font-size:.92rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; margin:1rem 0; }
+  .warn { background:var(--warnbg); color:var(--warn); border-color:var(--warn); }
+  label { display:block; font-weight:600; margin:.8rem 0 .25rem; }
+  select, input { width:100%; box-sizing:border-box; padding:.55rem .6rem; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+  a.button { display:inline-block; margin-top:.8rem; padding:.6rem 1rem; border-radius:8px; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+  a.button[aria-disabled="true"] { opacity:.45; pointer-events:none; }
+  code, pre { font:.88rem ui-monospace,SFMono-Regular,Menlo,monospace; } pre { overflow-x:auto; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:.6rem; }
+  ol li { margin:.6rem 0; } footer { margin-top:3rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Shelly Gen1 to ESPHome</h1>
+<p>Turn a Shelly Gen1 into an ESPHome device with one ordinary firmware update from the Shelly's own web page. No cable, no second flashing step, no cloud account.</p>
+
+<div class="card warn">
+<strong>Early release.</strong> It works on a test bench for the models listed as tested below, and on none of them yet in a wall.
+Converting replaces the Shelly's firmware. You can go back to the stock firmware, but that takes a computer and Shelly's own firmware file (see "Going back"). Do it on a device you can reach, with the power on, and do not unplug it while it updates.
+Not affiliated with Shelly or Allterco.
+</div>
+
+<h2>1. Check the device</h2>
+<ul>
+<li>A mains-powered <strong>Shelly Gen1</strong> (ESP8266 based: Shelly 1, 1PM, 2.5, Plug S, Dimmer 2, RGBW2, i3, Uni and so on). Gen2 and newer Plus/Pro devices are different and not covered. Battery devices (H&amp;T, Door/Window, Flood, Smoke, Button) are not offered.</li>
+<li>It runs <strong>stock firmware 1.10 or newer</strong>. Update it first from the Shelly's own page if it is older.</li>
+<li>Recommended: in the Shelly's page under Settings, set a login (<em>Restrict login</em>). A Shelly without one accepts a firmware update from any web page opened on your network.</li>
+<li>Not sure which model it is? Open <code>http://&lt;its IP&gt;/shelly</code>; the <code>type</code> field is the model code (for example <code>SHSW-25</code>).</li>
+</ul>
+
+<h2>2. Get your link</h2>
+<div class="card">
+<label for="model">Model</label>
+<select id="model"></select>
+<label for="ip">IP address of the Shelly</label>
+<input id="ip" inputmode="decimal" placeholder="192.168.1.50" autocomplete="off">
+<p class="muted" id="status"></p>
+<a class="button" id="open" aria-disabled="true" target="_blank" rel="noopener">Start the update</a>
+<p class="muted">This opens the Shelly's own update address in a new tab. The Shelly then downloads a small package (about 400 KB) from <code>__DOMAIN__</code> over plain HTTP, because that is all the stock updater can use, and reboots.</p>
+<pre id="cmd" hidden></pre>
+</div>
+
+<h2>3. What happens next</h2>
+<ol>
+<li>The Shelly downloads the package and restarts. This takes about a minute. It looks as if it has gone offline; that is normal.</li>
+<li>When it is done it opens a Wi-Fi network called <strong>Shelly Setup</strong>. Join it with your phone or computer; a page opens where you choose your Wi-Fi and enter its password. (If the page does not open, browse to <code>192.168.4.1</code>.)</li>
+<li>The device joins your Wi-Fi as an ESPHome node. In the <strong>ESPHome dashboard</strong> or Home Assistant it shows up as <em>discovered</em>; choose <em>Adopt</em>. ESPHome builds the full configuration for the model and installs it over the air.</li>
+</ol>
+<p>If nothing happens within a few minutes, the Shelly is still on its stock firmware and nothing was changed; check the IP address and try again.</p>
+
+<h2>Going back</h2>
+<p>The package on this site contains no Shelly firmware, so it cannot restore the original. Going back needs Shelly's own firmware file for your model (downloaded from Shelly) and the tool in the repository, which builds an image you upload with <code>esphome upload --file</code>. See <a href="https://github.com/__REPO__#going-back-to-the-stock-firmware">the README</a>.</p>
+
+<h2>Models</h2>
+<p class="muted">Tested: converted on a test bench from the stock firmware, stock came back with the restore image where noted in the repository. Not tested: same hardware layout and updater as the tested ones, but no such device was available.</p>
+<div id="models"></div>
+
+<footer class="muted">
+<p>Source, design notes and test results: <a href="https://github.com/__REPO__">github.com/__REPO__</a>.
+Machine-readable list with SHA-256 of every package: <a href="packages.json">packages.json</a>, <a href="SHA256SUMS">SHA256SUMS</a>.</p>
+<p>Why plain HTTP? The stock Shelly updater cannot use HTTPS and does not verify signatures, the same as Shelly's own update server. The packages contain no secrets. Check a download against the checksums if you want to be sure what you flash.</p>
+</footer>
+</main>
+<script>
+const DATA = /*PACKAGES_JSON*/null;
+const sel = document.getElementById('model'), ip = document.getElementById('ip'), open_ = document.getElementById('open'),
+      status = document.getElementById('status'), cmd = document.getElementById('cmd');
+const pk = DATA.packages, label = m => (pk[m].name ? pk[m].name + ' (' + m + ')' : m + ' (' + pk[m].app + ')');
+const groups = [['verified', 'Tested on a test bench'], ['untested', 'Not tested yet']];
+sel.innerHTML = '<option value="">Choose the model…</option>';
+for (const [st, title] of groups) {
+  const g = document.createElement('optgroup'); g.label = title;
+  for (const m of Object.keys(pk).sort((a, b) => label(a).localeCompare(label(b))).filter(m => pk[m].status === st)) {
+    const o = document.createElement('option'); o.value = m; o.textContent = label(m); g.appendChild(o);
+  }
+  sel.appendChild(g);
+}
+document.getElementById('models').innerHTML = '<ul>' + groups.map(([st, t]) =>
+  '<li><strong>' + t + ':</strong> ' + Object.keys(pk).filter(m => pk[m].status === st).sort().map(label).join(', ') + '</li>').join('') + '</ul>';
+function update() {
+  const m = sel.value, v = ip.value.trim();
+  const okIp = /^(\d{1,3})(\.\d{1,3}){3}$/.test(v) && v.split('.').every(n => +n <= 255);
+  const url = m ? 'http://' + DATA.domain + '/' + pk[m].file : '';
+  if (m && okIp) {
+    const link = 'http://' + v + '/ota?url=' + url;
+    open_.href = link; open_.removeAttribute('aria-disabled'); cmd.hidden = false;
+    cmd.textContent = 'curl "' + link + '"';
+    status.textContent = pk[m].status === 'verified' ? '' : 'This model has not been tested on a real device or test bench. It uses the same layout and updater as the tested ones.';
+  } else {
+    open_.removeAttribute('href'); open_.setAttribute('aria-disabled', 'true'); cmd.hidden = true;
+    status.textContent = m && !v ? 'Enter the IP address of the Shelly.' : (v && !okIp ? 'That is not an IPv4 address.' : '');
+  }
+}
+sel.addEventListener('change', update); ip.addEventListener('input', update); update();
+</script>
+</body>
+</html>

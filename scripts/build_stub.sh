@@ -1,22 +1,24 @@
 #!/bin/bash
-# Build the stub inside the running ESPHome container, which already has the
-# ESP8266 compiler (xtensa-lx106-elf-gcc) and esptool. Usage: build_stub.sh <name>
+# Build the stub with the ESP8266 compiler (xtensa-lx106-elf-gcc) and esptool.
 # Usage: build_stub.sh <name> [source.c ...]   (default source: <name>.c)
 # Compiles the sources with stub/stub.ld and writes build/<name>.{elf,map,bin}.
+#
+# Two modes:
+#   default      run inside the running ESPHome container (which has the compiler); on the rehearsal server
+#   LOCAL=1      run here (CI): needs the compiler on PATH or in CC, and `python3 -m esptool`.
+#                ESPHome downloads the compiler when it compiles anything (`pip install esphome; esphome
+#                compile ...`); it ends up under ~/.cache/esphome/arduino8266/toolchains/*/bin.
 set -euo pipefail
 name=${1:?usage: build_stub.sh <name> [source.c ...]}
 shift
 srcs=${*:-$name.c}
 here=$(cd "$(dirname "$0")/.." && pwd)
-c=${ESPHOME_CONTAINER:-esphome}
-tmp=/tmp/stubbuild
 
-docker exec "$c" rm -rf "$tmp"
-docker exec "$c" mkdir -p "$tmp"
-docker cp "$here/stub/." "$c:$tmp/"
-
-docker exec -w "$tmp" "$c" sh -ec '
-  CC=$(ls /root/.cache/esphome/arduino8266/toolchains/*/bin/xtensa-lx106-elf-gcc | head -1)
+build='
+  CC=${CC:-$(ls "$HOME"/.cache/esphome/arduino8266/toolchains/*/bin/xtensa-lx106-elf-gcc /root/.cache/esphome/arduino8266/toolchains/*/bin/xtensa-lx106-elf-gcc 2>/dev/null | head -1)}
+  [ -n "$CC" ] || CC=$(command -v xtensa-lx106-elf-gcc || true)
+  [ -n "$CC" ] || CC=$(find "$HOME/.cache" "$HOME/.platformio" -name xtensa-lx106-elf-gcc -type f 2>/dev/null | head -1)
+  [ -n "$CC" ] || { echo "no xtensa-lx106-elf-gcc found (set CC)" >&2; exit 1; }
   objs=""
   for s in '"$srcs"'; do
     $CC -std=gnu99 -Os -g -Wall -Wextra -ffreestanding -fno-builtin -nostdlib \
@@ -35,7 +37,18 @@ docker exec -w "$tmp" "$c" sh -ec '
 '
 
 mkdir -p "$here/build"
-for f in "$name.elf" "$name.map" "$name.bin"; do
-  docker cp "$c:$tmp/$f" "$here/build/$f"
-done
+if [ -n "${LOCAL:-}" ]; then
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  cp -r "$here/stub/." "$tmp/"
+  (cd "$tmp" && sh -ec "$build")
+  for f in "$name.elf" "$name.map" "$name.bin"; do cp "$tmp/$f" "$here/build/$f"; done
+else
+  c=${ESPHOME_CONTAINER:-esphome}
+  tmp=/tmp/stubbuild
+  docker exec "$c" rm -rf "$tmp"
+  docker exec "$c" mkdir -p "$tmp"
+  docker cp "$here/stub/." "$c:$tmp/"
+  docker exec -w "$tmp" "$c" sh -ec "$build"
+  for f in "$name.elf" "$name.map" "$name.bin"; do docker cp "$c:$tmp/$f" "$here/build/$f"; done
+fi
 echo "built: $here/build/$name.bin ($(stat -c %s "$here/build/$name.bin") bytes)"

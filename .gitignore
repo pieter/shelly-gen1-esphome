@@ -6,3 +6,4 @@ logs/
 *.map
 *.o
 __pycache__/
+dist/

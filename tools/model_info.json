@@ -1,0 +1,174 @@
+{
+ "SH2LED-1": {
+  "app": "led1",
+  "name": null,
+  "status": "untested"
+ },
+ "SHAIR-1": {
+  "app": "air",
+  "name": "Shelly Air",
+  "status": "untested"
+ },
+ "SHBDUO-1": {
+  "app": "bulbduo",
+  "name": "Shelly Duo",
+  "status": "verified"
+ },
+ "SHBLB-1": {
+  "app": "bulb",
+  "name": "Shelly Bulb",
+  "status": "untested"
+ },
+ "SHBTN-1": {
+  "app": "wifi-button",
+  "name": "Shelly Button1",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHBTN-2": {
+  "app": "wifi-button2",
+  "name": null,
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHCB-1": {
+  "app": "color-bulb",
+  "name": null,
+  "status": "untested"
+ },
+ "SHCL-255": {
+  "app": "color",
+  "name": null,
+  "status": "untested"
+ },
+ "SHDIMW-1": {
+  "app": "dimmerw1",
+  "name": null,
+  "status": "untested"
+ },
+ "SHDM-1": {
+  "app": "dimmer",
+  "name": "Shelly Dimmer",
+  "status": "untested"
+ },
+ "SHDM-2": {
+  "app": "dimmer-l51",
+  "name": "Shelly Dimmer 2",
+  "status": "untested"
+ },
+ "SHDW-1": {
+  "app": "doorwindow-sensor",
+  "name": "Shelly Door/Window",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHDW-2": {
+  "app": "doorwindow-sensor2",
+  "name": "Shelly Door/Window 2",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHEM": {
+  "app": "shellyem",
+  "name": "Shelly EM",
+  "status": "untested"
+ },
+ "SHEM-3": {
+  "app": "shellyem3",
+  "name": "Shelly 3EM",
+  "status": "untested"
+ },
+ "SHGS-1": {
+  "app": "gas-sensor",
+  "name": "Shelly Gas",
+  "status": "untested"
+ },
+ "SHHT-1": {
+  "app": "ht-sensor",
+  "name": "Shelly H&T",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHIX3-1": {
+  "app": "ix3",
+  "name": "Shelly i3",
+  "status": "verified"
+ },
+ "SHPLG-S": {
+  "app": "shelly-plug-s",
+  "name": "Shelly Plug S",
+  "status": "verified"
+ },
+ "SHPLG-U1": {
+  "app": "shelly-plug-u1",
+  "name": "Shelly Plug US",
+  "status": "untested"
+ },
+ "SHPLG2-1": {
+  "app": "shelly-plug2",
+  "name": null,
+  "status": "verified"
+ },
+ "SHRGBW2": {
+  "app": "rgbw2",
+  "name": "Shelly RGBW2",
+  "status": "verified"
+ },
+ "SHRGBWW-01": {
+  "app": "rgbww",
+  "name": null,
+  "status": "untested"
+ },
+ "SHSM-01": {
+  "app": "smoke-sensor",
+  "name": "Shelly Smoke",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ },
+ "SHSPOT-1": {
+  "app": "spot",
+  "name": "Shelly Spot",
+  "status": "untested"
+ },
+ "SHSW-1": {
+  "app": "switch1",
+  "name": "Shelly 1",
+  "status": "verified"
+ },
+ "SHSW-21": {
+  "app": "switch",
+  "name": "Shelly 2",
+  "status": "untested"
+ },
+ "SHSW-25": {
+  "app": "switch25",
+  "name": "Shelly 2.5",
+  "status": "verified"
+ },
+ "SHSW-L": {
+  "app": "switch1l",
+  "name": "Shelly 1L",
+  "status": "untested"
+ },
+ "SHSW-PM": {
+  "app": "switch1pm",
+  "name": "Shelly 1PM",
+  "status": "verified"
+ },
+ "SHUNI-1": {
+  "app": "uni",
+  "name": "Shelly Uni",
+  "status": "verified"
+ },
+ "SHVIN-1": {
+  "app": "bulb6w",
+  "name": "Shelly Vintage",
+  "status": "untested"
+ },
+ "SHWT-1": {
+  "app": "water-sensor",
+  "name": "Shelly Flood",
+  "reason": "battery powered, sleeps between wake-ups",
+  "status": "excluded"
+ }
+}

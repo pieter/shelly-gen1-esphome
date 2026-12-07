@@ -367,7 +367,7 @@ downgrading through the stock updater needs a repacked zip with another version 
 
 Request: `GET <url>` with
 `User-Agent: switch25/1.0 (MongooseOS/202301031927; esp8266)`,
-`X-MGOS-Device-ID: shellyswitch25-E3C49C 86F3EBE3C49C`,
+`X-MGOS-Device-ID: shellyswitch25-XXXXXX AABBCCXXXXXX`,
 `X-MGOS-FW-Version: esp8266 1.0 20230913-112234/v1.14.0-gcb84623`, `Range: bytes=0-`,
 `Connection: close`. The first token of the User-Agent is exactly the app name the manifest needs,
 so a server can answer every model from one URL. (It is not the model code: `SHSW-25` is not in

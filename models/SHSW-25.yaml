@@ -1,0 +1,80 @@
+# Shelly 2.5 (SHSW-25): two relays, two switch inputs, two ADE7953 power meters, internal temperature.
+# Pin map from the ESPHome device database (https://devices.esphome.io/devices/Shelly-2.5).
+# ESPHome's dashboard "adopts" the device by writing a small config that includes this file (name,
+# Wi-Fi and API key come from that config), then compiles and installs it over the air.
+esphome:
+  project:
+    name: shelly-gen1-esphome.bootstrap
+    version: "1.0"
+
+esp8266:
+  board: esp01_1m
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ap:
+    ssid: "Shelly Setup"
+
+captive_portal:
+
+dashboard_import:
+  package_import_url: github://pieter/shelly-gen1-esphome/models/SHSW-25.yaml@main
+
+i2c:
+  sda: GPIO12
+  scl: GPIO14
+
+time:
+  - platform: homeassistant
+
+sensor:
+  - platform: ade7953_i2c
+    irq_pin: GPIO16
+    voltage:
+      name: Voltage
+    current_a:
+      name: Current 1
+    current_b:
+      name: Current 2
+    active_power_a:
+      name: Power 1
+    active_power_b:
+      name: Power 2
+  - platform: adc
+    id: temp_analog
+    pin: A0
+    update_interval: 60s
+  - platform: resistance
+    id: temp_resistance
+    sensor: temp_analog
+    configuration: DOWNSTREAM
+    resistor: 32kOhm
+  - platform: ntc
+    sensor: temp_resistance
+    calibration:
+      b_constant: 3350
+      reference_resistance: 10kOhm
+      reference_temperature: 298.15K
+    name: Temperature
+
+switch:
+  - platform: gpio
+    name: Relay 1
+    pin: GPIO4
+  - platform: gpio
+    name: Relay 2
+    pin: GPIO15
+
+binary_sensor:
+  - platform: gpio
+    name: Input 1
+    pin: GPIO13
+  - platform: gpio
+    name: Input 2
+    pin: GPIO5

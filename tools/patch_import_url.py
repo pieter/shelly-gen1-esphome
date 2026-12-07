@@ -10,19 +10,32 @@ Usage: patch_import_url.py --firmware in.bin --old <placeholder url> --new <url>
 """
 import argparse, sys
 
-ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("--firmware", required=True)
-ap.add_argument("--old", required=True)
-ap.add_argument("--new", required=True)
-ap.add_argument("-o", "--output", required=True)
-a = ap.parse_args()
-d = bytearray(open(a.firmware, "rb").read())
-old, new = a.old.encode(), a.new.encode()
-if d.count(old + b"\0") != 1:
-    sys.exit(f"the placeholder URL must occur exactly once, NUL terminated (found {d.count(old + b'\0')})")
-if len(new) > len(old):
-    sys.exit(f"new URL is {len(new)} characters, the placeholder only has room for {len(old)}")
-i = d.find(old + b"\0")
-d[i : i + len(old)] = new + b"\0" * (len(old) - len(new))
-open(a.output, "wb").write(d)
-print(f"{a.output}: URL patched at {i:#x} ({len(old)} -> {len(new)} characters)")
+
+def patch(data: bytes, old: str, new: str) -> bytes:
+    """Return data with the NUL-terminated string `old` replaced by `new` (shorter or equal, NUL padded)."""
+    o, n = old.encode(), new.encode()
+    if data.count(o + b"\0") != 1:
+        raise ValueError(f"the placeholder URL must occur exactly once, NUL terminated (found {data.count(o + b'\0')})")
+    if len(n) > len(o):
+        raise ValueError(f"new URL is {len(n)} characters, the placeholder only has room for {len(o)}")
+    i = data.find(o + b"\0")
+    return data[:i] + n + b"\0" * (len(o) - len(n)) + data[i + len(o):]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--firmware", required=True)
+    ap.add_argument("--old", required=True)
+    ap.add_argument("--new", required=True)
+    ap.add_argument("-o", "--output", required=True)
+    a = ap.parse_args()
+    try:
+        out = patch(open(a.firmware, "rb").read(), a.old, a.new)
+    except ValueError as e:
+        sys.exit(str(e))
+    open(a.output, "wb").write(out)
+    print(f"{a.output}: URL patched ({len(a.old)} -> {len(a.new)} characters)")
+
+
+if __name__ == "__main__":
+    main()

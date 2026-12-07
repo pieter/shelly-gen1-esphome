@@ -1,0 +1,34 @@
+# Guidance for agents working on or with this repository
+
+## What this is
+A converter from Shelly Gen1 (ESP8266, rboot, Mongoose OS) to ESPHome in one stock-updater OTA, plus the way back.
+Read `README.md` first, then `DESIGN.md` (verified facts, what each test showed, open questions). Do not re-derive
+what DESIGN.md already records; inspect live state before acting on a device.
+
+## Converting a device (as an agent)
+1. Get the model code: `curl http://<ip>/shelly` (field `type`, e.g. `SHSW-25`). Check it is listed in
+   `http://shelly.frim.nl/packages.json` with status `verified` or `untested` (never `excluded`).
+2. Check the stock firmware is 1.10 or newer (`fw` in the same reply) and that the device is mains powered.
+3. Trigger: `curl "http://<ip>/ota?url=http://shelly.frim.nl/<MODEL>.zip"` (the stock updater needs plain HTTP; if the
+   device has a login, add `-u user:pass`). Then poll `http://<ip>/shelly`: it disappears for about a minute. Success is
+   an access point `Shelly Setup` and, once the owner entered Wi-Fi, an mDNS `_esphomelib._tcp` service named
+   `shelly-<mac>`. Until then the device is unchanged if the request fails.
+4. Ask the owner before converting a real device; converting replaces the firmware. Going back needs a computer and
+   Shelly's official package (README, "Going back").
+
+## Working on the code
+- Host tests (no device): `LOCAL=1 test/run_host_tests.sh`. Everything in `stub/core.c` must keep passing there.
+- Build everything: see "Build and test without any device" in `README.md`; `tools/verify_package.py` checks a package
+  without a device. CI (`.github/workflows/site.yml`) does the same and publishes `dist/` to GitHub Pages.
+- `scripts/` (flashing model layouts, forward and restore tests, manifest probing) need the author's bench: a spare
+  ESP8266 on a serial port. Do not run them elsewhere without reading them; they erase flash.
+- Package facts that were found by testing and must not be "simplified" (details in DESIGN.md): the manifest needs
+  `name` (the model's app name, which is also the first token of the updater's User-Agent), `version`, `platform`, a `fw`
+  part and a tiny `fs` part with `cs_sha1`; the `fw` part carries `addr`/`addr1` only for non-standard layouts; the zip
+  lists manifest, fw file, fs file in that order; the updater reads plain HTTP only, needs `Content-Length`, accepts 200
+  or 206, follows redirects, rejects chunked and `https://`.
+- The packages must never contain Shelly firmware, Wi-Fi credentials or anything private. `tools/verify_package.py` and
+  the build check structure; check secrets yourself before publishing anything.
+- Do not commit secrets, golden flash images or logs (`.gitignore` covers `build/`, `logs/`, `dist/`, `*.zip`, `*.bin`).
+- Status per model lives in `tools/model_info.json` (`verified` = converted on the bench). Change it only with test
+  evidence recorded in DESIGN.md.

@@ -1,4 +1,6 @@
-# Generic first-boot ESPHome firmware for a converted Shelly Gen1. It has no Wi-Fi settings:
+# Generic first-boot ESPHome firmware for a converted Shelly Gen1. The import URL below is a
+# placeholder: tools/build_site.py patches the real one (the model's YAML in models/) into the
+# compiled binary for every model, so this is compiled once. It has no Wi-Fi settings:
 # it opens an access point with a captive portal where the owner enters them. Once it is
 # on the network, ESPHome's dashboard shows it as "discovered" and offers to adopt it
 # (dashboard_import), which fetches the full configuration for the model and installs it.
@@ -27,4 +29,4 @@ ota:
   - platform: esphome
 
 dashboard_import:
-  package_import_url: github://example/shelly-gen1-esphome/models/generic.yaml@main
+  package_import_url: github://pieter/shelly-gen1-esphome/models/XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX.yaml@main
