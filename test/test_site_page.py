@@ -65,9 +65,9 @@ class SitePageTests(unittest.TestCase):
         with open(os.path.join(self.dist, name), "rb") as f:
             return f.read()
 
-    def run_page(self, steps=(), ips=()):
+    def run_page(self, steps=(), ips=(), tested=()):
         assets = {n: b64(self.read(n)) for n in ("stub.bin", "eboot.bin")}
-        spec = {"html": self.read("index.html").decode(), "assets": assets, "ips": list(ips),
+        spec = {"html": self.read("index.html").decode(), "assets": assets, "ips": list(ips), "testedModels": list(tested),
                 "steps": [[{"name": n, "b64": b64(d)} for n, d in step] for step in steps]}
         with open(os.path.join(ROOT, "test", "page_harness.js")) as f:
             program = f.read().replace("/*INPUT*/null", json.dumps(spec))
@@ -118,6 +118,19 @@ class SitePageTests(unittest.TestCase):
         self.assertFalse(any("(" in n or "SHSW" in n for n in names))        # short labels: nothing wraps in a phone's picker
         self.assertFalse(any(w in " ".join(names) for w in ("Real device", "Bench", "Assumed")))
         self.assertEqual(names.index("Shelly 1") < names.index("Shelly 1PM") < names.index("Shelly 2") < names.index("Shelly 2.5"), True)
+
+    def test_picking_a_model_says_at_once_how_well_it_is_tested(self):
+        r = self.run_page(tested=["SHSW-25", "SHBDUO-1", "SHSW-21", "SHPLG2-1", ""])
+        real, bench, assumed, unnamed, none = r["tested"]
+        self.assertEqual((real["pill"], real["text"]), ("pill real|Real device", "Real deviceTested on a real Shelly 2.5."))
+        self.assertEqual((bench["pill"], bench["text"]), ("pill bench|Bench", "BenchTested on a test board, not on a real unit yet."))
+        self.assertEqual(assumed["pill"].split("|")[1], "Assumed")
+        self.assertIn("Not tested yet. It should work, but you would be the first to try it.", assumed["text"])
+        self.assertEqual(assumed["link"], "https://github.com/owner/repo/issues/new?template=device-report.yml")   # a way to report back
+        self.assertIsNone(real["link"] or bench["link"])                      # only an untried model asks for a report
+        self.assertEqual(unnamed["pill"].split("|")[1], "Bench")                # a bench model without a friendly name works too
+        self.assertTrue(none["hidden"] and none["text"] == "")                # nothing shown without a model
+        self.assertFalse(any(x["hidden"] for x in (real, bench, assumed, unnamed)))
 
     def test_the_ip_field_takes_commas_and_pasted_urls(self):
         same = "http://192.168.0.95/ota?url=http://shelly.example/SHSW-25.zip"

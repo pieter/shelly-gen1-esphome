@@ -43,6 +43,12 @@ const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.
     P.sel.value = model; P.ip.value = ip; P.ip.listeners.input();
     result.ips.push({ model, ip, href: P.open_.href || null, status: P.status.textContent, disabled: P.open_.attrs['aria-disabled'] || null });
   }
+  result.tested = [];   // what the page says about each model the moment it is picked
+  for (const m of INPUT.testedModels || []) {
+    P.sel.value = m; P.sel.listeners.change();
+    const t = els.tested, link = t.children.find(c => c.tag === 'a');
+    result.tested.push({ model: m, hidden: !!t.hidden, text: t.textContent, pill: t.children[0] ? t.children[0].className + '|' + t.children[0].textContent : null, link: link ? link.href : null });
+  }
   P.sel.value = 'SHSW-25'; P.sel.listeners.change();
   result.zipLink = show(els.getzip.children.find(c => c.tag === 'a') || new El('none'));   // follows the model of step 2
   result.zipSelected = P.zipsel.value;

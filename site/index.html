@@ -33,6 +33,7 @@
   .cta:hover { filter:brightness(1.07); } .cta.ghost:hover { border-color:var(--muted); filter:none; }
   .muted { color:var(--muted); font-size:.92rem; }
   .fine { color:var(--muted); font-size:.85rem; margin:1rem 0 0; }
+  .tested { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .55rem; margin:.6rem 0 0; font-size:.9rem; color:var(--muted); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1.1rem 1.2rem; margin:1rem 0; box-shadow:var(--shadow); }
   .note { background:var(--warnbg); border:1px solid var(--warnline); color:var(--warn); border-radius:10px; padding:.55rem .9rem; font-size:.92rem; margin:1rem 0; }
   .legend { line-height:2; }
@@ -89,6 +90,7 @@
   <div class="card">
     <label for="model">Model</label>
     <select id="model"></select>
+    <p class="tested" id="tested" hidden></p>
     <label for="ip">IP address of the Shelly</label>
     <input id="ip" inputmode="decimal" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.50">
     <p class="muted" id="status" role="status"></p>
@@ -182,14 +184,30 @@ function update() {
     const link = 'http://' + v + '/ota?url=http://' + DATA.domain + '/' + pk[m].file;
     open_.href = link; open_.removeAttribute('aria-disabled'); cmd.hidden = false;
     cmd.textContent = 'curl "' + link + '"';
-    status.textContent = ((v !== raw ? 'Reading that as ' + v + '. ' : '') +
-      (tier(m) === 'none' ? 'Not tried on a real device or the bench; same chip and updater as the tested models.' : '')).trim();
+    status.textContent = v !== raw ? 'Reading that as ' + v + '.' : '';
   } else {
     open_.removeAttribute('href'); open_.setAttribute('aria-disabled', 'true'); cmd.hidden = true;
     status.textContent = m && !raw ? 'Enter the IP address of the Shelly.' : (raw && !okIp ? 'That is not an IPv4 address (like 192.168.1.50).' : (okIp ? 'Choose the model.' : ''));
   }
 }
-sel.addEventListener('change', () => { update(); zipsel.value = sel.value; zipLink(); }); ip.addEventListener('input', update); update();
+// How well the chosen model is tested, shown the moment it is picked (before an IP is even typed).
+const testedEl = document.getElementById('tested');
+function showTested() {
+  const m = sel.value;
+  testedEl.textContent = '';
+  testedEl.hidden = !m;
+  if (!m) return;
+  const t = tier(m), say = s => testedEl.appendChild(document.createTextNode(s));
+  testedEl.appendChild(el('span', 'pill ' + (t === 'none' ? '' : t), TIERS[rank(m)][1]));
+  if (t === 'real') say('Tested on a real ' + (pk[m].name || m) + '.');
+  else if (t === 'bench') say('Tested on a test board, not on a real unit yet.');
+  else {
+    say('Not tested yet. It should work, but you would be the first to try it.');
+    const a = el('a', '', 'Tell us how it goes'); a.href = 'https://github.com/__REPO__/issues/new?template=device-report.yml';
+    testedEl.appendChild(a);
+  }
+}
+sel.addEventListener('change', () => { update(); showTested(); zipsel.value = sel.value; zipLink(); }); ip.addEventListener('input', update); update(); showTested();
 zipsel.addEventListener('change', zipLink);
 
 // ---- going back: build the restore image from Shelly's firmware, here in the browser (restore.js) ----
