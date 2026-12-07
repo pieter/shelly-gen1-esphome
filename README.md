@@ -109,9 +109,14 @@ someone swapping the whole package: the stock Shelly updater verifies nothing.
 
 ## Going back to the stock firmware
 
-The site cannot offer the original firmware (it is Shelly's). The command fetches it from Shelly's own server (plain
-HTTP, like the Shelly's own updater; Shelly publishes no checksum), builds the image that puts it back, and uploads it
-through ESPHome's normal OTA:
+The site cannot offer the original firmware (it is Shelly's), but it builds the restore image from a copy you bring: drop
+Shelly's package for your model (`<MODEL>.zip`), or a full flash backup of your unit, on the *Going back* card of
+<http://shelly.frim.nl/#back>. The image is built in your browser and nothing is uploaded. Upload it to the ESPHome device
+with `esphome upload your-device.yaml --device <ip> --file restore-<MODEL>.bin`. Drop your ESPHome `firmware.bin` along
+with it to use its boot loader and check that the upload fits beside it (see the size note below).
+
+The command does all of that in one go: it fetches the package from Shelly's own server (plain HTTP, like the Shelly's own
+updater; Shelly publishes no checksum), builds the image and uploads it through ESPHome's normal OTA:
 
 ```sh
 shelly-esphome --restore --model SHSW-25 --yaml kitchen.yaml --flash 192.168.1.50
@@ -140,7 +145,7 @@ roughly 490 KB need a smaller firmware first; the command refuses instead of try
 | `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `patch_import_url.py`, `verify_package.py`, `build_site.py`, `build_models.py`; `models.json` (facts per model, from Shelly's manifests), `model_info.json` (names, test status, `real` for devices tried in hand) |
 | `bootstrap/` | the generic first-boot ESPHome firmware (compiled once; the model's adoption URL is patched in per package) |
 | `models/` | adoption packages the ESPHome dashboard includes; `generic.yaml` for models without a template |
-| `site/` | landing page template |
+| `site/` | landing page template; `restore.js` builds the restore image in the browser (a port of `mkrestore.py` and `mkslot.py`, checked byte for byte by the tests) |
 | `test/` | host tests with a simulated NOR flash |
 | `scripts/` | bench scripts for the author's test rig (D1 mini on a serial port): flashing a model layout, running forward and restore tests |
 | `.github/workflows/site.yml` | CI: tests, compiles, builds and verifies all packages, publishes the site |

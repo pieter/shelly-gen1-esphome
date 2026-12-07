@@ -57,6 +57,11 @@
   }
   .pill { display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.8rem; font-weight:600; background:var(--nonebg); color:var(--none); white-space:nowrap; }
   .pill.real { background:var(--okbg); color:var(--ok); } .pill.bench { background:var(--benchbg); color:var(--bench); }
+  .drop { border:2px dashed var(--line); text-align:center; box-shadow:none; }
+  .drop.over { border-color:var(--accent); background:var(--benchbg); }
+  .drop .pick { color:var(--accent); text-decoration:underline; cursor:pointer; font-weight:400; display:inline; margin:0; }
+  .drop #restore-out { text-align:left; } .drop #restore-out .button { display:inline-block; padding:.6rem 1.1rem; }
+  .drop #restore-out pre { text-align:left; }
   ul { margin:.4rem 0; padding-left:1.2rem; } li { margin:.3rem 0; }
   footer { margin-top:3rem; padding-top:1.2rem; border-top:1px solid var(--line); }
 </style>
@@ -113,7 +118,14 @@
 </ul>
 
 <h2 id="back">Going back</h2>
-<p>This site holds no Shelly firmware, so it cannot restore the original. One command on a computer with ESPHome does: it fetches Shelly's own package, builds the restore image and uploads it through ESPHome.</p>
+<p>This site holds no Shelly firmware, so you bring it: drop it here to get the image that puts it back. Nothing leaves your browser.</p>
+<div class="card drop" id="drop">
+  <div><strong>Drop Shelly's firmware here</strong> <span class="muted">or <label for="file" class="pick">choose a file</label></span></div>
+  <input type="file" id="file" multiple hidden>
+  <p class="muted">The <code>.zip</code> from Shelly for your model<span id="getzip"></span>, or a full backup of your unit. You can add your ESPHome <code>firmware.bin</code> too.</p>
+  <div id="restore-out" aria-live="polite"></div>
+</div>
+<p class="muted">Or in one command, which also downloads Shelly's package and uploads for you:</p>
 <pre>shelly-esphome --restore --model SHSW-25 --yaml your-device.yaml --flash 192.168.1.50</pre>
 
 <h2>Command line</h2>
@@ -130,6 +142,9 @@
 <p>Source, test results and design notes: <a href="https://github.com/__REPO__">github.com/__REPO__</a>. Checksums: <a href="packages.json">packages.json</a>, <a href="SHA256SUMS">SHA256SUMS</a>. The packages contain no Shelly firmware and no secrets.</p>
 </footer>
 </main>
+<script>
+/*RESTORE_JS*/
+</script>
 <script>
 const DATA = /*PACKAGES_JSON*/null;
 const sel = document.getElementById('model'), ip = document.getElementById('ip'), open_ = document.getElementById('open'),
@@ -184,7 +199,75 @@ function update() {
     status.textContent = m && !raw ? 'Enter the IP address of the Shelly.' : (raw && !okIp ? 'That is not an IPv4 address (like 192.168.1.50).' : (okIp ? 'Choose the model.' : ''));
   }
 }
-sel.addEventListener('change', update); ip.addEventListener('input', update); update();
+sel.addEventListener('change', () => { update(); zipLink(); }); ip.addEventListener('input', update); update();
+
+// ---- going back: build the restore image from Shelly's firmware, here in the browser (restore.js) ----
+const R = window.ShellyRestore, drop = document.getElementById('drop'), picker = document.getElementById('file'),
+      out = document.getElementById('restore-out'), state = {main: null, firmware: null, url: null}, assets = {};
+const modelOf = app => names.find(m => pk[m].app === app);
+function zipLink() {   // the link to Shelly's package for the model chosen in step 2
+  const holder = document.getElementById('getzip'), m = sel.value;
+  holder.textContent = '';
+  if (!m) return;
+  const a = el('a', '', 'download ' + m + '.zip'); a.href = 'http://firmware.shelly.cloud/gen1/' + m + '.zip';
+  holder.appendChild(document.createTextNode(' (')); holder.appendChild(a); holder.appendChild(document.createTextNode(')'));
+}
+async function asset(name, want) {   // stub.bin and eboot.bin of this site, checked against the published SHA-256
+  if (!assets[name]) {
+    const r = await fetch(name);
+    if (!r.ok) throw new R.RestoreError('Could not load ' + name + ' from this site.');
+    const b = new Uint8Array(await r.arrayBuffer());
+    if (want && R.hex(R.sha256(b)) !== want) throw new R.RestoreError(name + ' does not match its published SHA-256.');
+    assets[name] = b;
+  }
+  return assets[name];
+}
+const kb = n => Math.round(n / 1024) + ' KB';
+async function render() {
+  out.textContent = '';
+  const say = (cls, text) => out.appendChild(el('p', cls, text));
+  if (!state.main) { if (state.firmware) say('muted', 'Got your ESPHome firmware. Now drop Shelly\'s package or a backup.'); return; }
+  try {
+    const seg = state.main.kind === 'package' ? await R.segmentsFromOfficial(state.main.bytes) : R.segmentsFromImage(state.main.bytes);
+    const stub = await asset('stub.bin', DATA.stub_sha256);
+    const eboot = state.firmware ? state.firmware.bytes.subarray(0, R.SECTOR) : await asset('eboot.bin', DATA.eboot_sha256);
+    const image = R.buildImage(seg.segments, eboot, stub);
+    const m = seg.app && modelOf(seg.app), file = 'restore-' + (m || 'from-backup') + '.bin';
+    if (state.url) URL.revokeObjectURL(state.url);
+    state.url = URL.createObjectURL(new Blob([image], {type: 'application/octet-stream'}));
+    const what = state.main.kind === 'backup' ? 'Your backup' : (m && pk[m].name ? pk[m].name + ' (' + m + ')' : m || seg.app);
+    say('', what + (seg.build ? ', stock ' + seg.build.split('/')[1] : '') + ': restore image of ' + kb(image.length) + '.');
+    const dl = el('a', 'button', 'Download ' + file); dl.href = state.url; dl.download = file; out.appendChild(dl);
+    const cmd = el('pre', '', 'esphome upload your-device.yaml --device 192.168.1.50 --file ' + file); out.appendChild(cmd);
+    if (state.firmware && state.firmware.bytes.length > 480 * 1024) {
+      say('note', 'Your ESPHome firmware is ' + kb(state.firmware.bytes.length) + ': too big for ESPHome to take this image beside it. Put a smaller one on the Shelly first (Wi-Fi and OTA only is about 300 KB).');
+    }
+    say('muted', 'The image holds Shelly\'s firmware: keep it private. ' +
+      (state.main.kind === 'backup' ? 'Your Wi-Fi settings come back.' : 'Wi-Fi settings are not kept.') +
+      (state.firmware ? '' : ' It needs the ESPHome app on the Shelly to be under about 480 KB; add your firmware.bin to check.'));
+  } catch (e) {
+    say('note', e instanceof R.RestoreError ? e.message : 'Something went wrong: ' + e.message);
+  }
+}
+async function handleFiles(files) {
+  const problems = [];
+  let main = null, firmware = null;
+  for (const f of files) {
+    const bytes = new Uint8Array(await f.arrayBuffer()), kind = R.classify(bytes);
+    if (kind === 'package' || kind === 'backup') main = {kind, bytes};
+    else if (kind === 'firmware') firmware = {bytes};
+    else problems.push(f.name + ' is not a Shelly firmware package (.zip), a full backup, or an ESPHome firmware.bin for an ESP8266.');
+  }
+  if (main) { state.main = main; state.firmware = firmware; }   // a new package starts over
+  else if (firmware) state.firmware = firmware;                  // a firmware alone joins the package already there
+  await render();
+  for (const p of problems) out.appendChild(el('p', 'note', p));
+}
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); return handleFiles(e.dataTransfer.files); });
+picker.addEventListener('change', () => handleFiles(picker.files));
+zipLink();
 </script>
 </body>
 </html>

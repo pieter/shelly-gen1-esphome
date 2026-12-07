@@ -62,13 +62,20 @@ def main() -> None:
         sys.exit("package verification failed")
 
     site = {"domain": a.domain, "repo": a.repo, "bootstrap_sha256": hashlib.sha256(bootstrap).hexdigest(),
-            "stub_sha256": hashlib.sha256(stub).hexdigest(), "packages": packages}
+            "stub_sha256": hashlib.sha256(stub).hexdigest(), "eboot_sha256": hashlib.sha256(bootstrap[:4096]).hexdigest(),
+            "packages": packages}
     json.dump(site, open(os.path.join(a.output, "packages.json"), "w"), indent=1, sort_keys=True)
     with open(os.path.join(a.output, "SHA256SUMS"), "w") as f:
         for model, p in sorted(packages.items()):
             f.write(f"{p['sha256']}  {p['file']}\n")
     open(os.path.join(a.output, "stub.bin"), "wb").write(stub)   # for `shelly-esphome` (the stub_sha256 above is its checksum)
-    template = open(os.path.join(ROOT, "site", "index.html")).read()
+    # The boot loader sector of an ESPHome ESP8266 firmware (the first sector of the bootstrap build): the restore image
+    # built in the browser starts with it when the user does not give their own firmware.bin.
+    eboot = bootstrap[:4096]
+    assert eboot[0] == 0xE9 and bootstrap[0x1000] == 0xE9, "the bootstrap is not an ESPHome ESP8266 firmware.bin (eboot + app)"
+    open(os.path.join(a.output, "eboot.bin"), "wb").write(eboot)
+    template = open(os.path.join(ROOT, "site", "index.html")).read().replace(
+        "/*RESTORE_JS*/", open(os.path.join(ROOT, "site", "restore.js")).read())
     open(os.path.join(a.output, "index.html"), "w").write(
         template.replace("/*PACKAGES_JSON*/null", json.dumps(site, sort_keys=True)).replace("__DOMAIN__", a.domain).replace("__REPO__", a.repo))
     open(os.path.join(a.output, "CNAME"), "w").write(a.domain + "\n")

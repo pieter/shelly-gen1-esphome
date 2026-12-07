@@ -35,6 +35,11 @@ the ESPHome firmware running now, the official package comes from `firmware.shel
   command imports `tools/*.py` by putting that directory on `sys.path` (`shelly_gen1_esphome/__init__.py`); `pyproject.toml`
   force-includes the files it needs in the wheel. If `stub/` gains a file the stub build needs, add it there and to
   `stubbuild.py`, or `--build-stub` breaks in an installed copy (this happened once with `sha256.h`).
+- `site/restore.js` is a JavaScript port of `tools/mkrestore.py` and `tools/mkslot.py` (the page builds the restore image
+  from a dropped Shelly package in the browser; build_site.py inlines it and publishes `eboot.bin`, the boot loader sector
+  of the bootstrap build). Change the image format in all of them: `test/test_site_restore.py` and `test/test_site_page.py`
+  (they need node; `NODE_CMD` overrides it) compare the browser's bytes with the Python tool's. Plain-HTTP pages have no
+  `crypto.subtle`, hence the SHA-256 in restore.js.
 - The stub banner carries a fixed `STUB_VERSION`, not `__DATE__`/`__TIME__`, so the same sources build to the same bytes
   (CI compares `scripts/build_stub.sh` with `stubbuild.py`). Do not put timestamps back; bump the string when the
   stub's behaviour changes.

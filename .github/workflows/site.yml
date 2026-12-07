@@ -50,6 +50,7 @@ jobs:
 
       - name: Tests of the shelly-esphome command, and its own stub build against the script's
         run: |
+          node --version   # the page tests need it; without node they skip
           python3 -m unittest discover -s test -p 'test_*.py' -v
           python3 - <<'PY'
           from shelly_gen1_esphome import stubbuild

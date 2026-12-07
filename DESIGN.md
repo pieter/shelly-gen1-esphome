@@ -613,6 +613,23 @@ Tested on the bench (container, SHSW-25, stock 1.14.0 converted to ESPHome by th
   for the Shelly 1 and Plug S was verified earlier with `mkrestore.py`), a device with an OTA password, and the 4 MB layout
   (refused).
 
+Restore in the browser (`site/restore.js`, the *Going back* card): the user drops Shelly's package (or a full backup,
+optionally with their ESPHome `firmware.bin`) and the page builds the same image as `mkrestore.py`, with the stub and the
+boot loader sector fetched from the site (`stub.bin`, and `eboot.bin`, the first sector of the bootstrap build, both
+checked against the SHA-256 in `packages.json`). Nothing is uploaded; the user uploads the image with `esphome upload`
+(there is no browser route into ESPHome's OTA: the protocol is raw TCP, and our firmware has no web server OTA).
+Checked: 7 + 8 node tests (byte-for-byte against `mkrestore.py` for a stored zip, a deflated zip and a backup, SHA-256 against
+`hashlib` across the padding boundaries, refusals, the page's table, IP field and drop flows against a stub DOM); every
+official package I have (42): 32 give the identical image, the other 10 (other chips, the 4 MB layout, non-zip
+downloads) are refused by both; real headless Chromium on an insecure plain-HTTP origin (no `crypto.subtle`), with a real
+`drop` event: the stored and the deflated copy of the SHSW-25 package both give the SHA-256 `4161d147...` that
+`mkrestore.py` gives. Not run on hardware: the image is the byte-identical one that was verified there, except that
+the boot loader sector comes from the published bootstrap build instead of the device's own firmware; that sector is the
+same in all 13 ESPHome 2026.10 builds on the server (including the restore images tested on the bench). A device on a much
+older ESPHome (older Arduino core, older eboot) is not verified; dropping its own `firmware.bin` along with the package
+takes the sector from there. The page does not check the size beyond a 480 KB rule of thumb for a dropped firmware
+(the command computes it).
+
 The stub banner used to print `__DATE__ __TIME__`, which made every build differ in six bytes. It now prints a fixed
 version string; three builds (one a minute later) are byte-identical, and `stubbuild.py` produces the same bytes as the
 script. This changes the stub's bytes but not its code; the layouts above were rerun with it, the other five bench models
