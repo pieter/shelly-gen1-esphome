@@ -345,6 +345,11 @@ Rules found for the manifest (beyond the 2.5 findings above):
   the manifest's parts (manifest, `fw`, `fs`).
 - `scripts/manifest_probe.py MODEL` reruns the elimination for any model.
 
+Restore path per model: `mkrestore.py` now takes the boot-config address from the model's package.
+Verified on the rig for SHSW-1 (config at `0x1000`) and SHPLG-S (`0x7000`): ESPHome OTA of the
+restore image, stock of that model boots and mounts its factory filesystem. Not supported: models with
+a non-standard layout (Plug2), because the stub's staging limit assumes a 2 MB flash.
+
 ### Older stock firmware (SHSW-25, rig laid out like a factory unit of that version)
 
 | Version | Result |

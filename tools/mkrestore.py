@@ -53,7 +53,10 @@ def main() -> None:
     fw = z.read(prefix + parts["fw"]["src"])
     fs = z.read(prefix + parts["fs"]["src"])
     blank_config = bytes([parts["boot_cfg"].get("fill", 0xFF)]) * parts["boot_cfg"]["size"]
-    assert parts["boot"]["addr"] == 0 and parts["boot_cfg"]["addr"] == SECTOR and len(boot) <= SECTOR
+    cfg_addr = parts["boot_cfg"]["addr"]
+    if parts["boot"]["addr"] != 0 or len(boot) > SECTOR or cfg_addr % SECTOR or parts["fw"]["addr"] != 0x8000 \
+            or parts["fs"]["addr"] != 0xBB000 or parts["fw"]["addr"] + len(fw) > 0xBB000:
+        sys.exit("this model's flash layout is not the standard one (slot 0 at 0x8000, filesystem at 0xBB000); not supported yet")
     assert len(fs) == parts["fs"]["fs_size"]
 
     eboot = open(a.esphome_firmware, "rb").read()[:SECTOR]
@@ -70,10 +73,12 @@ def main() -> None:
     boot = bytes(boot)
 
     segments = [
-        (0, boot.ljust(SECTOR, b"\xff") + blank_config),   # bootloader, blank boot config (rboot writes its defaults)
+        (0, boot.ljust(SECTOR, b"\xff")),                  # bootloader
+        (cfg_addr, blank_config),                          # blank boot config (rboot writes its defaults); at 0x1000 or 0x7000
         (parts["fw"]["addr"], fw),                         # stock firmware, slot 0
         (parts["fs"]["addr"], fs),                         # factory filesystem, slot 0
     ]
+    segments.sort(key=lambda sg: sg[0])
     payload = mkslot.segmented_payload(a.stage, segments)
 
     # The staging copy must not touch a destination or the stock's reserved area.
