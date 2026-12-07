@@ -1,8 +1,11 @@
 # Shelly Gen1 → ESPHome in a single OTA (working title)
 
 Status: working on the rehearsal rig in both directions (stock to ESPHome, and back
-again through an ordinary ESPHome OTA). Not tried on a real Shelly 2.5. Power-cut
-behaviour deliberately not tested (the owner does not care about it for now).
+again through an ordinary ESPHome OTA), and on one real Shelly 2.5 (August 2019 factory
+firmware) end to end over the air: converted from the live site, adopted, back to stock
+two ways, converted again (see "The real Shelly 2.5, end to end" and "Landing slot and
+the address fields"). Not tried in a wall. Power-cut behaviour deliberately not tested
+(the owner does not care about it for now).
 Last updated 2026-12-07. "Verified facts" and "Results" were read from sources or
 measured on the rig; "Recoverability" is still reasoning from the rboot source.
 
@@ -540,7 +543,12 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
 4. Rig, full install of a minimal ESPHome bootstrap (375 KB): done, both slots.
 5. Rig, fault injection: skipped by choice.
 6. Reverse path through an ordinary ESPHome OTA: done.
-7. A real Shelly 2.5, with a full flash backup over serial first: not done.
+7. A real Shelly 2.5, with a full flash backup over serial first: done (2026-12-07). Converted from the 2019 factory
+   firmware (our site's first package was rejected by its updater; fixed with the unified manifest), adopted, then the
+   loop ran over the air: ESPHome to the 2019 firmware (restore image through ESPHome OTA), the 2019 firmware to 1.14 by
+   Shelly's own update, 1.14 back to the 2019 firmware (private package, Wi-Fi kept), and the 2019 firmware straight to
+   ESPHome from `http://shelly.frim.nl/SHSW-25.zip`, then the captive-portal Wi-Fi step. The unit was on a desk, powered
+   from a USB power bank: no mains load, not in a wall.
 
 ## Open questions
 

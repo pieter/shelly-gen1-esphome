@@ -31,5 +31,5 @@ what DESIGN.md already records; inspect live state before acting on a device.
 - The packages must never contain Shelly firmware, Wi-Fi credentials or anything private. `tools/verify_package.py` and
   the build check structure; check secrets yourself before publishing anything.
 - Do not commit secrets, golden flash images or logs (`.gitignore` covers `build/`, `logs/`, `dist/`, `*.zip`, `*.bin`).
-- Status per model lives in `tools/model_info.json` (`verified` = converted on the bench). Change it only with test
-  evidence recorded in DESIGN.md.
+- Status per model lives in `tools/model_info.json` (`verified` = converted on the bench; `real: true` = also tried on a
+  real device, which the site and README show separately). Change either only with test evidence recorded in DESIGN.md.

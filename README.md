@@ -1,31 +1,44 @@
 # Shelly Gen1 to ESPHome
 
-Turn a Shelly Gen1 into an ESPHome device with **one ordinary firmware update** from the Shelly's own web page, and
-back again with one ESPHome OTA upload. No cable, no second flashing step, no Mongoose OS in the middle.
+Turn a Shelly Gen1 into an ESPHome device with **one ordinary firmware update** from the Shelly's own web page.
+No cable, no cloud account, no Mongoose OS in the middle. Going back to stock is one ESPHome OTA upload.
 
-**To convert a device: open <http://shelly.frim.nl>**, pick the model, enter the Shelly's IP address and follow the page.
-(The page is also served over HTTPS; the package download has to be plain HTTP, the stock updater cannot do HTTPS.)
+**To convert a device, open <http://shelly.frim.nl>**, pick the model, enter the Shelly's IP address and follow the page.
+(The page is also served over HTTPS; the package download has to be plain HTTP, because the stock updater cannot do HTTPS.)
 
-Status: early. Works on a test bench (a D1 mini laid out like each model) in both directions; converted on the bench for
-nine ESP8266 models (Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni, Duo) and for stock firmware 1.10 to 1.14.
-Not tried in a wall, not tried on real Shelly hardware yet. Results, limits and the things that could not be tested:
-[DESIGN.md](DESIGN.md). Not affiliated with Shelly or Allterco.
+> **Early release.** Converting replaces the firmware. Read [Going back](#going-back-to-the-stock-firmware) first, keep the
+> device powered during the update, and note that it has not been installed in a wall yet.
+> Not affiliated with Shelly or Allterco.
+
+## Tested
+
+| Where | What worked |
+| --- | --- |
+| **A real Shelly 2.5** (factory firmware from August 2019, old bootloader) | Converted straight from the live site; Wi-Fi set up in the *Shelly Setup* portal; adopted in the ESPHome dashboard; full configuration installed over the air. Back to the 2019 firmware two ways (restore image through ESPHome OTA, and Shelly's own updater) and converted again each time. |
+| **Test bench, nine models** | Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni and Duo, on a D1 mini laid out like each model, from stock 1.14. |
+| **Test bench, firmware** | Shelly 2.5 from stock 1.10, 1.11, 1.12, 1.13 and 1.14, and from the 2019 build in either of its two slots. |
+| **Going back** | Verified for the Shelly 2.5, Shelly 1 and Plug S. |
+
+Not tested: a unit in a wall switching mains loads; stock builds between the 2019 one and 1.10; losing power during the
+update (left out on purpose); the 17 other models in the list (same layout and updater, but no device); the Shelly 2, 1L,
+Dimmer 2 and EM cannot run on a bare bench board. Measurements, limits and open questions: [DESIGN.md](DESIGN.md).
 
 ## How it works
 
-- The Shelly's stock updater (`http://<ip>/ota?url=...`) fetches a normal-looking package. Its `fw` part is our slot
-  image: a tiny bare-metal **stub** (about 5 KB, ROM functions only) followed by the ESPHome firmware.
-- rboot starts the stub from RAM. It verifies the payload (SHA-256), installs ESPHome at flash 0 (eboot sector last),
-  and resets. ESPHome starts in Wi-Fi setup mode (`Shelly Setup` access point, captive portal).
-- The firmware advertises an `dashboard_import` URL, so the ESPHome dashboard offers to **adopt** it and installs the full
-  configuration for the model (`models/*.yaml`) over the air.
-- The packages contain no Shelly firmware. The stock updater only needs a manifest with the model's app name, a `fw`
-  part and a tiny `fs` part (see DESIGN.md for exactly what it accepts per model).
+1. The Shelly's stock updater (`http://<ip>/ota?url=...`) fetches a normal-looking package. Its `fw` part is our slot image:
+   a tiny bare-metal **stub** (about 5 KB, ROM functions only) followed by the ESPHome firmware.
+2. rboot starts the stub. It verifies the payload (SHA-256), installs ESPHome at flash 0 (eboot sector last) and resets.
+   ESPHome starts in Wi-Fi setup mode (the `Shelly Setup` access point with a captive portal).
+3. The firmware advertises a `dashboard_import` URL, so the ESPHome dashboard offers to **adopt** it and installs the full
+   configuration for the model (`models/*.yaml`) over the air.
+
+The packages contain no Shelly firmware: the stock updater only needs a manifest with the model's app name, an `fw` part
+and a tiny `fs` part (DESIGN.md has exactly what it accepts per model).
 
 ## Going back to the stock firmware
 
 The site cannot offer the original firmware (it is Shelly's). You need your model's official package, which Shelly
-publishes: `http://firmware.shelly.cloud/gen1/<MODEL>.zip` (for example `SHSW-25.zip`), and an ESPHome `firmware.bin` of
+publishes at `http://firmware.shelly.cloud/gen1/<MODEL>.zip` (for example `SHSW-25.zip`), and an ESPHome `firmware.bin` of
 the firmware currently on the device (for its bootloader). Then:
 
 ```sh
@@ -33,17 +46,17 @@ python3 tools/mkrestore.py --official SHSW-25.zip --esphome-firmware firmware.bi
 esphome upload device.yaml --device <ip> --file restore-stock.bin
 ```
 
-`stub.bin` is built by `scripts/build_stub.sh` (or taken from the CI build). Stock comes back in its first-run state
-(Wi-Fi setup access point); the old Wi-Fi settings are not kept. The gzipped image (about 500 KiB) has to fit next to the
+`stub.bin` is built by `scripts/build_stub.sh` (or taken from the CI build). Stock comes back in its first-run state, with
+the Wi-Fi setup access point; the old Wi-Fi settings are not kept. The gzipped image (about 500 KiB) has to fit next to the
 running ESPHome app below 1 MB, so apps above roughly 490 KB need a smaller firmware first; `mkrestore.py` warns.
-Verified for Shelly 2.5, Shelly 1 and Plug S; not supported for models with the 4 MB layout (Plug2).
+Not supported for models with the 4 MB layout (Plug2).
 
 ## Repository
 
 | Path | What |
 | --- | --- |
 | `stub/` | the stub: `core.c` (portable logic, unit-tested on the host), `stub.c` (ESP8266 ROM bindings), `sha256.c` |
-| `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `patch_import_url.py`, `verify_package.py`, `build_site.py`, `build_models.py`; `models.json` (facts per model, from Shelly's manifests), `model_info.json` (names, test status) |
+| `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `patch_import_url.py`, `verify_package.py`, `build_site.py`, `build_models.py`; `models.json` (facts per model, from Shelly's manifests), `model_info.json` (names, test status, `real` for devices tried in hand) |
 | `bootstrap/` | the generic first-boot ESPHome firmware (compiled once; the model's adoption URL is patched in per package) |
 | `models/` | adoption packages the ESPHome dashboard includes; `generic.yaml` for models without a template |
 | `site/` | landing page template |

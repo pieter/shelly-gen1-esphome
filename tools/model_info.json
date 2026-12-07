@@ -143,6 +143,7 @@
  "SHSW-25": {
   "app": "switch25",
   "name": "Shelly 2.5",
+  "real": true,
   "status": "verified"
  },
  "SHSW-L": {

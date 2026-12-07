@@ -54,7 +54,7 @@ def main() -> None:
             print(f"{model}: PROBLEMS: {problems}", file=sys.stderr)
         data = open(path, "rb").read()
         packages[model] = {
-            "file": f"{model}.zip", "app": meta["app"], "name": meta["name"], "status": meta["status"],
+            "file": f"{model}.zip", "app": meta["app"], "name": meta["name"], "status": meta["status"], "real": bool(meta.get("real")),
             "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
             "boot_config": f"{entry['boot_cfg']:#x}", "adoption_yaml": f"models/{model if have_yaml else 'generic'}.yaml",
         }
