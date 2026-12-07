@@ -274,6 +274,22 @@ required; everything else is optional. The file layout in the zip (folder
 `<name>-<version>/`, manifest first, stored) was not varied. Untested: other models, a
 differently named folder, `fs` content other than blank.
 
+### A real pristine Shelly 2.5 (2026-12-07)
+
+A factory-fresh unit (never configured, firmware build `20190807-153757/???`, in its own access-point mode) was
+read out over serial (ESP8266EX, 2 MB Winbond flash; one clean full read, kept privately). What it shows:
+- Bootloader banner `rBoot v1.2.1 - richardaburton@gmail.com` with `Big flash` (the old string, not `-cesanta1`), but
+  the boot config at `0x1000` is in the **same layout** the stub parses: slot addresses at byte 12
+  (`0x8000`, `0x108000`), `roms_sizes` `0xB2FF0`, filesystems `0xBB000` / `0x1BB000` of `0x40000`, with
+  `previous_rom` / `is_first_boot` / `boot_attempts` / `fw_updated` fields. Slot 1 and the second filesystem are erased.
+- So the stub's config check accepts it; no second config format is needed. (An earlier bench test with the config in
+  the original rBoot layout, slot addresses at byte 8, made the old bootloader report "Rom 1 is bad".)
+- On the bench, the same old bootloader printed `First boot, attempt 0` / `Boot is unconfirmed`: it has the
+  first-boot fallback.
+- What is still unknown: what the 2019 firmware's own updater does with our minimal package, and whether the stub
+  installs when started by this bootloader after a stock-initiated reset. A hand-built bench test (hardware reset, no
+  stock updater) stalled after about 35 sectors; it has no control run with the new bootloader and is not conclusive.
+
 ### Hardware watchdog
 
 - Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with
