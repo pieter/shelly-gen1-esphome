@@ -22,6 +22,7 @@ ap.add_argument("model")
 ap.add_argument("--zip")
 ap.add_argument("--label", default="")
 ap.add_argument("--no-flash", action="store_true")
+ap.add_argument("--range206", action="store_true", help="answer the Shelly's Range request with 206 Partial Content + Content-Range, as nginx, S3, GCS, GitHub Pages and Surge do")
 ap.add_argument("--official-manifest", action="store_true", help="use the official package's manifest (only fw replaced) instead of the minimal one")
 a = ap.parse_args()
 name = f"{a.model}{'-' + a.label if a.label else ''}".replace("/", "_")
@@ -55,7 +56,11 @@ seen = {}
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         seen.update(dict(self.headers.items()), path=self.path)
-        self.send_response(200); self.send_header("Content-Length", str(len(blob))); self.end_headers()
+        if a.range206 and self.headers.get("Range"):
+            self.send_response(206); self.send_header("Content-Range", f"bytes 0-{len(blob) - 1}/{len(blob)}"); self.send_header("Accept-Ranges", "bytes")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Length", str(len(blob))); self.end_headers()
         try: self.wfile.write(blob)
         except Exception: pass
     log_message = lambda *x: None

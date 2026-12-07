@@ -380,9 +380,24 @@ Client behaviour (probes with a harmless corrupted package, `scripts/client_prob
 - chunked transfer encoding (no `Content-Length`): the Shelly resets the connection
 - `https://` URL: the Shelly does not even open a connection (tested with a self-signed server)
 
+A `206 Partial Content` answer with `Content-Range` to the Shelly's `Range: bytes=0-` is fine too
+(tested; nginx, S3, GCS, GitHub Pages and Surge all answer that way), and so is a bare host as URL.
+
 So a hosted package must be served over plain HTTP, with `Content-Length`. Hosts that force HTTPS
 (`*.pages.dev` is reported to redirect, GitHub Pages does) cannot be used directly; a custom domain
 with HTTP allowed could. Not verified against Cloudflare itself.
+
+### Where plain HTTP is possible (probed 2026-12-07 with HEAD requests to existing public sites)
+
+| Host | Plain HTTP | Notes |
+| --- | --- | --- |
+| Cloudflare Pages / Workers default domains | 301 to HTTPS | not usable |
+| Netlify, Vercel, Firebase Hosting, Neocities, GitLab Pages | 301/308/302 to HTTPS | not usable |
+| jsDelivr, unpkg, statically.io | 301 to HTTPS | not usable |
+| GitHub Pages (`github.io`) | served: an old site answered 200 over HTTP; the HTTPS redirect is the optional "Enforce HTTPS" setting | fresh repo not yet tried |
+| Surge.sh | served: existing sites answer 200 over HTTP, with `Content-Length`, 206 for ranges | free, no card; small operator |
+| Google Cloud Storage (`http://storage.googleapis.com/<bucket>/<file>`) | served, `Content-Length`, 206 for ranges | free tier is enough, but needs a billing account |
+| SourceForge file releases | 302 to an `http://` mirror | long redirect URL, mirrors vary; untried with a Shelly |
 
 ### Bootstrap firmware and adoption
 
