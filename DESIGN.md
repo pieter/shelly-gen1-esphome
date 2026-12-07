@@ -4,7 +4,8 @@ Status: working on the rehearsal rig in both directions (stock to ESPHome, and b
 again through an ordinary ESPHome OTA), and on one real Shelly 2.5 (August 2019 factory
 firmware) end to end over the air: converted from the live site, adopted, back to stock
 two ways, converted again (see "The real Shelly 2.5, end to end" and "Landing slot and
-the address fields"). Not tried in a wall. Power-cut behaviour deliberately not tested
+the address fields"). A second real unit, on mains, was converted and adopted too (relays click,
+the meter reads mains voltage; no load was connected). Not tried in a wall. Power-cut behaviour deliberately not tested
 (the owner does not care about it for now).
 Last updated 2026-12-07. "Verified facts" and "Results" were read from sources or
 measured on the rig; "Recoverability" is still reasoning from the rboot source.
@@ -313,6 +314,27 @@ The pristine unit (firmware 20190807-153757/???, old bootloader) was converted a
   Wi-Fi filesystem from the conversion run (the old unit as it was, for replaying on the bench).
 - The 2019 firmware sends no User-Agent, so the app name cannot be read from the request for such units.
 
+### A second real Shelly 2.5, on mains (2026-12-07)
+
+The owner's other SHSW-25, wired to mains: 2019 factory firmware (`20190807-153757`), no login, both relays off at 0 W,
+up for 12 hours, a stock update offered. Read-only requests first; I changed nothing on it until the owner had converted it.
+- **Conversion from the live site** (by the owner): a read-only watch saw the stock firmware answer with update status
+  `pending`, then stop answering at 19:53:15. ESPHome (the bootstrap) answered on port 6053 at the same address at 19:55:06
+  (1 min 51 s later) after the owner entered the Wi-Fi in the *Shelly Setup* portal.
+- **Adoption:** a config including `models/SHSW-25.yaml@main` (Wi-Fi and API key from `secrets.yaml`, so the YAML holds no
+  secrets) was compiled and uploaded with `esphome run --device`: 439,248 bytes, 315,839 gzipped, 4 s upload, OTA successful.
+  The unit then ran the full configuration with the encrypted API and its 10 entities.
+- **Readings:** voltage 236.9 V (the chip measures real mains), temperature 56 C, currents and powers about zero (within
+  0.3 W), both inputs off.
+- **Relays:** switched through the API, each relay on for 3 s, twice (8 switchings): the state reports followed every command and
+  the owner heard the clicks.
+- **Not covered:** a real load. With nothing connected the power readings cannot show whether `Power 1` is relay 1.
+  The ESPHome device database's Shelly 2.5 page says the two ADE7953 channels are swapped (relay 1 is measured by channel B,
+  relay 2 by channel A) and that channel B's power is inverted (it takes the absolute value). `models/SHSW-25.yaml` maps
+  `current_a`/`active_power_a` to "1" and `_b` to "2" and applies no sign correction, so if the database is right the
+  powers are swapped and `Power 2` would read negative. To settle it: connect a known load to one relay, switch it on and see
+  which entity moves and with which sign; then fix the YAML (this affects every Shelly 2.5 user of the adoption package).
+
 ### Landing slot and the address fields (bench, 2026-12-07)
 
 Every earlier minimal-package test started with the unit running from slot 0, so the package landed in slot 1. A unit
@@ -549,6 +571,8 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
    Shelly's own update, 1.14 back to the 2019 firmware (private package, Wi-Fi kept), and the 2019 firmware straight to
    ESPHome from `http://shelly.frim.nl/SHSW-25.zip`, then the captive-portal Wi-Fi step. The unit was on a desk, powered
    from a USB power bank: no mains load, not in a wall.
+8. A second real Shelly 2.5, on mains: done (2026-12-07), see "A second real Shelly 2.5, on mains". Converted and adopted;
+   the relays switch; no load was connected.
 
 ## Open questions
 
@@ -570,6 +594,8 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
   Plug S, Bulb, RGBW2 and others), app names, slot addresses, flash size.
 - Larger ESPHome payloads: forward limit is 733,168 bytes of slot image minus the
   stub; the staging copy must fit in the other slot.
+- Shelly 2.5 power channels in `models/SHSW-25.yaml`: swapped and one inverted according to the ESPHome device database,
+  unverified here (no load has been connected to a converted unit); see the mains section above.
 
 ## The `shelly-esphome` command (2026-12-07)
 

@@ -10,19 +10,23 @@ Want your own firmware, a command line, or to build every byte yourself? See
 [Use your own firmware](#use-your-own-firmware-command-line). To go back to stock: [Going back](#going-back-to-the-stock-firmware).
 
 > **Early release.** Converting replaces the firmware. Read [Going back](#going-back-to-the-stock-firmware) first, keep the
-> device powered during the update, and note that it has not been installed in a wall yet.
+> device powered during the update, and note that it has no long-term track record yet.
 > Not affiliated with Shelly or Allterco.
 
 ## Tested
 
 | Where | What worked |
 | --- | --- |
-| **A real Shelly 2.5** (factory firmware from August 2019, old bootloader) | Converted straight from the live site; Wi-Fi set up in the *Shelly Setup* portal; adopted in the ESPHome dashboard; full configuration installed over the air. Back to the 2019 firmware two ways (restore image through ESPHome OTA, and Shelly's own updater) and converted again each time. |
+| **A real Shelly 2.5, on USB power** (factory firmware from August 2019, old bootloader) | Converted straight from the live site; Wi-Fi set up in the *Shelly Setup* portal; adopted in the ESPHome dashboard; full configuration installed over the air. Back to the 2019 firmware two ways (restore image through ESPHome OTA, and Shelly's own updater) and converted again each time. |
+| **A second real Shelly 2.5, on mains** (the same 2019 firmware) | Converted from the live site, Wi-Fi set up in the portal, full configuration installed over the air. The power-meter chip reads the real mains voltage (about 237 V) and both relays switch on command (heard clicking). |
 | **Test bench, nine models** | Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni and Duo, on a D1 mini laid out like each model, from stock 1.14. |
 | **Test bench, firmware** | Shelly 2.5 from stock 1.10, 1.11, 1.12, 1.13 and 1.14, and from the 2019 build in either of its two slots. |
 | **Going back** | Verified for the Shelly 2.5, Shelly 1 and Plug S. On the 2.5 also through `shelly-esphome --restore`, from Shelly's package and from a full backup of the unit. |
 
-Not tested: a unit in a wall switching mains loads; stock builds between the 2019 one and 1.10; losing power during the
+Not tested: a relay switching a real load (on mains the relays click and the voltage reads right, but nothing was connected,
+so the per-channel power and current readings are unchecked: the ESPHome device database says the 2.5's two channels
+are swapped and one is inverted, which `models/SHSW-25.yaml` does not yet account for); the wall-switch inputs; stock builds
+between the 2019 one and 1.10; losing power during the
 update (left out on purpose); the 17 other models in the list (same layout and updater, but no device); the Shelly 2, 1L,
 Dimmer 2 and EM cannot run on a bare bench board. Measurements, limits and open questions: [DESIGN.md](DESIGN.md).
 
