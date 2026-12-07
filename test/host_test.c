@@ -60,19 +60,16 @@ static void scenario_install(const char *dir, const char *tag, const char *slotf
   free(slot); free(pay);
 }
 
-static void scenario_relocate(const char *dir, const char *tag, const char *slotf, const char *payf) {
+static void scenario_stage(const char *dir, const char *tag, const char *slotf, const char *payf) {
   u32 sl, pl; u8 *slot = load(dir, slotf, &sl), *pay = load(dir, payf, &pl);
-  printf("[%s] landed in slot 0 -> relocate to slot 1, then install\n", tag);
+  printf("[%s] landed in slot 0 -> stage the payload in slot 1, install in the same boot\n", tag);
   setup(slot, sl, 0);
   stub_result r = stub_run(&OPS, buf_a, buf_b);
-  CHECK(r == STUB_RELOCATED, "first run: RELOCATED");
-  CHECK(memcmp(flash + 0x108000, slot, sl) == 0, "slot 1 now holds a byte-identical copy of stub + payload");
-  CHECK(CFG->current_rom == 1 && CFG->previous_rom == 0 && CFG->is_first_boot == 1 && CFG->boot_attempts == 0 && CFG->fw_updated == 1,
-        "boot config: current=1 previous=0 first_boot=1 attempts=0 fw_updated=1");
-  CHECK(flash[0] == 0xAB && flash[0x1000] == 0xE1, "old bootloader and config sector untouched so far");
-  r = stub_run(&OPS, buf_a, buf_b);        /* the next boot runs the stub from slot 1 */
-  CHECK(r == STUB_INSTALLED, "second run (from slot 1): INSTALLED");
+  CHECK(r == STUB_INSTALLED, "result is INSTALLED after a single run");
+  CHECK(memcmp(flash + 0x108000, pay, pl) == 0, "slot 1 holds a verified copy of the payload (the staging area)");
   CHECK(memcmp(flash, pay, pl) == 0, "flash [0, N) equals the payload");
+  u32 end = (pl + SECTOR - 1) & ~(SECTOR - 1); int pad_ok = 1; for (u32 i = pl; i < end; i++) if (flash[i] != 0xFF) pad_ok = 0;
+  CHECK(pad_ok, "tail of the last sector is padded with 0xFF");
   free(slot); free(pay);
 }
 
@@ -110,8 +107,8 @@ int main(int argc, char **argv) {
   verbose = argc > 2;
   scenario_install(argv[1], "install even", "slot_even.bin", "payload_even.bin");
   scenario_install(argv[1], "install odd size", "slot_odd.bin", "payload_odd.bin");
-  scenario_relocate(argv[1], "relocate even", "slot_even.bin", "payload_even.bin");
-  scenario_relocate(argv[1], "relocate odd size", "slot_odd.bin", "payload_odd.bin");
+  scenario_stage(argv[1], "stage even", "slot_even.bin", "payload_even.bin");
+  scenario_stage(argv[1], "stage odd size", "slot_odd.bin", "payload_odd.bin");
   scenario_tamper(argv[1]);
   scenario_dry(argv[1], 1);
   scenario_dry(argv[1], 0);

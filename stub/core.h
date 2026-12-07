@@ -1,6 +1,7 @@
 /*
  * Portable core of the stub: verifies the ESPHome payload that travels inside the
- * slot image, moves itself out of the way if needed, and installs the payload.
+ * slot image, stages a copy of it in the other slot if it would be overwritten, and
+ * installs it, all in one boot.
  * Flash access is injected, so the same code runs on the board (ROM functions)
  * and in the host tests (a simulated flash).
  *
@@ -33,7 +34,6 @@ typedef struct {
 
 typedef enum {
   STUB_DRY_RUN = 0,       /* everything verified, nothing written */
-  STUB_RELOCATED = 1,     /* moved to the other slot and updated the boot config: reset now */
   STUB_INSTALLED = 2,     /* payload installed: reset now */
   STUB_ERR_FLASH = 10,
   STUB_ERR_CONFIG,

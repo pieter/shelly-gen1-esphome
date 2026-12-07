@@ -97,46 +97,47 @@ stub_result stub_run(const flash_ops *f, u8 *buf_a, u8 *buf_b) {
   }
 
   u32 dest_end = round_up(size); /* the install overwrites flash [0, dest_end) */
+  u32 src = payload;             /* where the install reads the image from */
 
   if (base < dest_end) {
-    /* We sit inside the area the install will overwrite: move to a slot above it first. */
+    /*
+     * We sit inside the area the install will overwrite (package landed in slot 0).
+     * The code is already in RAM, so only the payload matters: stage a copy of it in
+     * a slot above the destination and install from there, in this same boot.
+     * (An earlier two-boot design, relocating the whole slot image and resetting,
+     * needed a second watchdog reset; the watchdog is only armed after a reset
+     * the stock firmware caused, so the second boot could hang.)
+     */
     int t = -1;
     for (u32 i = 0; i < cfg->count; i++) {
       if (i != cur && cfg->roms[i] >= dest_end && (t < 0 || cfg->roms[i] > cfg->roms[t])) t = (int)i;
     }
-    u32 total = round_up(BLOB_OFF + BLOB_HDR + size);
-    if (t < 0 || (cfg->fs_addresses[t] > cfg->roms[t] && cfg->roms[t] + total > cfg->fs_addresses[t])) {
-      f->log(f->ctx, "no room to relocate", total, t < 0 ? 0 : cfg->roms[t]);
+    if (t < 0 || (cfg->fs_addresses[t] > cfg->roms[t] && cfg->roms[t] + dest_end > cfg->fs_addresses[t])) {
+      f->log(f->ctx, "no room to stage the payload", dest_end, t < 0 ? 0 : cfg->roms[t]);
       return STUB_ERR_LAYOUT;
     }
-    u32 dst = cfg->roms[t];
-    f->log(f->ctx, "relocating to slot / flash address", (u32)t, dst);
+    u32 stage = cfg->roms[t];
+    f->log(f->ctx, "staging the payload in slot / flash address", (u32)t, stage);
     if (flags & FLAG_DRY_RUN) {
-      f->log(f->ctx, "dry run: would copy bytes", total, 0);
+      f->log(f->ctx, "dry run: would stage bytes", dest_end, 0);
       return STUB_DRY_RUN;
     }
-    for (u32 off = 0; off < total; off += SECTOR) {
-      if (f->read(f->ctx, base + off, buf_b, SECTOR)) return STUB_ERR_FLASH;
-      if (write_sector(f, (dst + off) / SECTOR, buf_b)) return STUB_ERR_FLASH;
+    for (u32 off = 0; off < size; off += SECTOR) {
+      u32 n = size - off < SECTOR ? size - off : SECTOR;
+      if (f->read(f->ctx, payload + off, buf_b, (n + 3) & ~3u)) return STUB_ERR_FLASH;
+      for (u32 i = n; i < SECTOR; i++) buf_b[i] = 0xFF;
+      if (write_sector(f, (stage + off) / SECTOR, buf_b)) return STUB_ERR_FLASH;
     }
-    if (flash_sha256(f, dst + BLOB_OFF + BLOB_HDR, size, buf_b, digest)) return STUB_ERR_FLASH;
+    if (flash_sha256(f, stage, size, buf_b, digest)) return STUB_ERR_FLASH;
     if (!same32(digest, expect)) {
-      f->log(f->ctx, "copy does not verify", *(u32 *)digest, 0);
+      f->log(f->ctx, "staged copy does not verify", *(u32 *)digest, 0);
       return STUB_ERR_READBACK;
     }
-    /* Switch the boot config to the new slot, as an unconfirmed first boot (like the stock updater does). */
-    cfg->current_rom = (u8)t;
-    cfg->previous_rom = (u8)cur;
-    cfg->is_first_boot = 1;
-    cfg->boot_attempts = 0;
-    cfg->fw_updated = 1;
-    cfg->roms_sizes[t] = total;
-    if (write_sector(f, CFG_ADDR / SECTOR, buf_a)) return STUB_ERR_FLASH;
-    f->log(f->ctx, "relocated, boot config now points at slot", (u32)t, 0);
-    return STUB_RELOCATED;
+    f->log(f->ctx, "staged copy verified", *(u32 *)digest, 0);
+    src = stage;
   }
 
-  /* Install: the payload lives above the destination, so it stays intact while we write. */
+  /* Install: the image now lives above the destination, so it stays intact while we write. */
   f->log(f->ctx, "installing: destination bytes", dest_end, 0);
   if (flags & FLAG_DRY_RUN) {
     f->log(f->ctx, "dry run: would write sectors", dest_end / SECTOR, 0);
@@ -144,7 +145,7 @@ stub_result stub_run(const flash_ops *f, u8 *buf_a, u8 *buf_b) {
   }
   for (u32 off = 2 * SECTOR; off < size; off += SECTOR) {
     u32 n = size - off < SECTOR ? size - off : SECTOR;
-    if (f->read(f->ctx, payload + off, buf_b, (n + 3) & ~3u)) return STUB_ERR_FLASH;
+    if (f->read(f->ctx, src + off, buf_b, (n + 3) & ~3u)) return STUB_ERR_FLASH;
     for (u32 i = n; i < SECTOR; i++) buf_b[i] = 0xFF;
     if (write_sector(f, off / SECTOR, buf_b)) return STUB_ERR_FLASH;
     if (f->read(f->ctx, off, buf_a, SECTOR)) return STUB_ERR_FLASH; /* buf_a is free now: read back */
@@ -156,9 +157,9 @@ stub_result stub_run(const flash_ops *f, u8 *buf_a, u8 *buf_b) {
     }
   }
   f->log(f->ctx, "body written, now boot config sector and bootloader sector", 0, 0);
-  if (f->read(f->ctx, payload + SECTOR, buf_b, SECTOR)) return STUB_ERR_FLASH;
+  if (f->read(f->ctx, src + SECTOR, buf_b, SECTOR)) return STUB_ERR_FLASH;
   if (write_sector(f, 1, buf_b)) return STUB_ERR_FLASH;
-  if (f->read(f->ctx, payload, buf_b, SECTOR)) return STUB_ERR_FLASH;
+  if (f->read(f->ctx, src, buf_b, SECTOR)) return STUB_ERR_FLASH;
   if (write_sector(f, 0, buf_b)) return STUB_ERR_FLASH;
   f->log(f->ctx, "installed", size, 0);
   return STUB_INSTALLED;
@@ -167,7 +168,6 @@ stub_result stub_run(const flash_ops *f, u8 *buf_a, u8 *buf_b) {
 const char *stub_result_name(stub_result r) {
   switch (r) {
     case STUB_DRY_RUN: return "dry run done";
-    case STUB_RELOCATED: return "relocated";
     case STUB_INSTALLED: return "installed";
     case STUB_ERR_FLASH: return "ERROR flash access";
     case STUB_ERR_CONFIG: return "ERROR boot config";

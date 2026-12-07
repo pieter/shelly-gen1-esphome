@@ -51,7 +51,7 @@ void stub_main(void) {
   stub_result r = stub_run(&ops, buf_a, buf_b);
   ets_printf("[stub] result: %s (%d)\r\n", stub_result_name(r), (int)r);
 
-  if (r == STUB_RELOCATED || r == STUB_INSTALLED) {
+  if (r == STUB_INSTALLED) {
     /*
      * Do not reset by writing the RTC software-reset bit: on the rig the chip then
      * failed to boot the new bootloader (only a hardware or watchdog reset worked).
