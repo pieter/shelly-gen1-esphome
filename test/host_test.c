@@ -102,6 +102,59 @@ static void scenario_bad_config(const char *dir) {
   free(slot); free(pay);
 }
 
+
+/* ---- restore path: no rboot config, eboot loaded us from flash 0x1000, segmented payload ---- */
+static void setup_restore(const u8 *img, u32 len) {
+  memset(flash, 0xFF, sizeof flash);
+  memset(flash, 0xAB, SECTOR);                     /* "eboot" in sector 0 */
+  memcpy(flash, img, 1);                           /* image byte 0 is 0xE9 */
+  memcpy(flash + 0x1000, img + 0x1000, len - 0x1000); /* stub, blob, payload as eboot copied them */
+  memset(flash + 0xBB000, 0x5A, 0x40000);          /* old filesystem area, to be replaced */
+  erases = writes = 0;
+}
+
+static int in_seg(const u8 *pay, u32 a) {
+  const u32 *t = (const u32 *)pay;
+  for (u32 i = 0; i < t[0]; i++) if (a >= t[2 + 2 * i] && a < t[2 + 2 * i] + t[3 + 2 * i]) return 1;
+  return 0;
+}
+
+static void scenario_restore(const char *dir) {
+  u32 il, pl; u8 *img = load(dir, "restore_image.bin", &il), *pay = load(dir, "restore_payload.bin", &pl);
+  printf("[restore] segmented payload, standalone, staged at 0x100000\n");
+  setup_restore(img, il);
+  static u8 snap[FLASH_BYTES]; memcpy(snap, flash, sizeof flash);
+  stub_result r = stub_run(&OPS, buf_a, buf_b);
+  CHECK(r == STUB_INSTALLED, "result is INSTALLED");
+  const u32 *t = (const u32 *)pay; int segs_ok = 1;
+  for (u32 i = 0, off = 0; i < t[0]; i++) {
+    u32 d = t[2 + 2 * i], n = t[3 + 2 * i];
+    if (memcmp(flash + d, pay + SECTOR + off, n) != 0) segs_ok = 0;
+    off += n;
+  }
+  CHECK(segs_ok, "every segment landed at its flash address");
+  CHECK(memcmp(flash + 0x100000, pay, pl) == 0, "a verified copy of the payload sits in the staging area");
+  int gaps_ok = 1;
+  for (u32 a = 0; a < 0x200000; a++) {
+    if (in_seg(pay, a) || (a >= 0x100000 && a < 0x100000 + pl)) continue;
+    if (flash[a] != snap[a]) { gaps_ok = 0; break; }
+  }
+  CHECK(gaps_ok, "flash outside the segments and the staging area is unchanged");
+  free(img); free(pay);
+}
+
+static void scenario_restore_fail(const char *dir, const char *name, stub_result want, const char *what) {
+  char f[64]; snprintf(f, sizeof f, "%s_image.bin", name);
+  u32 il; u8 *img = load(dir, f, &il);
+  printf("[%s] %s\n", name, what);
+  setup_restore(img, il);
+  static u8 snap[FLASH_BYTES]; memcpy(snap, flash, sizeof flash);
+  stub_result r = stub_run(&OPS, buf_a, buf_b);
+  CHECK(r == want, stub_result_name(want));
+  CHECK(memcmp(snap, flash, sizeof flash) == 0 && erases == 0 && writes == 0, "nothing was erased or written");
+  free(img);
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: %s <fixture dir> [-v]\n", argv[0]); return 2; }
   verbose = argc > 2;
@@ -113,6 +166,12 @@ int main(int argc, char **argv) {
   scenario_dry(argv[1], 1);
   scenario_dry(argv[1], 0);
   scenario_bad_config(argv[1]);
+  scenario_restore(argv[1]);
+  scenario_restore_fail(argv[1], "restore_dry", STUB_DRY_RUN, "dry run");
+  scenario_restore_fail(argv[1], "restore_badstage", STUB_ERR_LAYOUT, "staging area overlaps a destination");
+  scenario_restore_fail(argv[1], "restore_nostage", STUB_ERR_LAYOUT, "staging needed but no address given");
+  scenario_restore_fail(argv[1], "restore_overlap", STUB_ERR_PAYLOAD, "overlapping segments");
+  scenario_restore_fail(argv[1], "restore_noboot", STUB_ERR_PAYLOAD, "no bootloader image at flash 0");
   printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;
 }

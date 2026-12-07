@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Build the image that takes a Shelly Gen1 from ESPHome back to the stock firmware.
+
+Upload the result to the running ESPHome device like any ESPHome OTA image
+(`esphome upload <config>.yaml --device <ip> --file restore-stock.bin`). ESPHome's
+updater stages it, eboot copies it to flash and starts our stub from flash 0x1000. The
+stub verifies the SHA-256 of what it carries, stages a copy outside the areas it is
+about to overwrite, and writes the stock bootloader, an empty boot config, the stock
+firmware and the factory filesystem. The board then resets and boots stock in its
+first-run state (Wi-Fi setup access point).
+
+Why the filesystem is part of it: ESPHome's updater stages the upload in the top of the
+free flash below 1 MB, which is exactly where the stock firmware keeps its slot 0
+filesystem. After any ESPHome OTA that filesystem is damaged and stock refuses to boot.
+
+The stock parts are read from Shelly's official package (a local file); nothing of it is
+redistributed. The first sector (eboot) is taken from an ESPHome firmware.bin so the
+image starts with the bootloader the device already has.
+"""
+import argparse
+import json
+import sys
+import zipfile
+import os
+
+sys.path.insert(0, os.path.dirname(__file__))
+import mkslot  # noqa: E402
+
+SECTOR = mkslot.SECTOR
+MODES = {"qio": 0, "qout": 1, "dio": 2, "dout": 3}
+SIZES = {"512KB": 0x00, "256KB": 0x10, "1MB": 0x20, "2MB": 0x30, "4MB": 0x40}
+FREQS = {"40m": 0x0, "26m": 0x1, "20m": 0x2, "80m": 0xF}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--official", required=True, help="Shelly's official package for this model (zip)")
+    ap.add_argument("--esphome-firmware", required=True, help="an ESPHome ESP8266 firmware.bin (for its eboot)")
+    ap.add_argument("--stub", required=True, help="stub binary (build/stub.bin)")
+    ap.add_argument("--flash-params", default="dio,2MB,40m", help="mode,size,frequency for the bootloader header")
+    ap.add_argument("--stage", type=lambda x: int(x, 0), default=0x100000, help="flash address for the staging copy")
+    ap.add_argument("--dry-run", action="store_true", help="stub verifies and reports but writes nothing")
+    ap.add_argument("-o", "--output", required=True)
+    a = ap.parse_args()
+
+    z = zipfile.ZipFile(a.official)
+    mf_name = next(n for n in z.namelist() if n.endswith("manifest.json"))
+    prefix = mf_name.rsplit("manifest.json", 1)[0]
+    parts = json.loads(z.read(mf_name))["parts"]
+
+    boot = z.read(prefix + parts["boot"]["src"])
+    fw = z.read(prefix + parts["fw"]["src"])
+    fs = z.read(prefix + parts["fs"]["src"])
+    blank_config = bytes([parts["boot_cfg"].get("fill", 0xFF)]) * parts["boot_cfg"]["size"]
+    assert parts["boot"]["addr"] == 0 and parts["boot_cfg"]["addr"] == SECTOR and len(boot) <= SECTOR
+    assert len(fs) == parts["fs"]["fs_size"]
+
+    eboot = open(a.esphome_firmware, "rb").read()[:SECTOR]
+    app_head = open(a.esphome_firmware, "rb").read()[SECTOR:SECTOR + 1]
+    if len(eboot) < SECTOR or eboot[0] != 0xE9 or app_head != b"\xe9":
+        sys.exit("--esphome-firmware does not look like an ESPHome ESP8266 firmware.bin (eboot + app)")
+
+    # Shelly's rboot.bin ships with blank flash parameters in its header (0xFF 0xF0). Left like that
+    # the SDK in the stock firmware takes the flash for a 512 KB part and saves its system
+    # parameters at 0x7C000, inside the firmware. A flasher such as esptool patches them, so do we.
+    mode, size, freq = a.flash_params.split(",")
+    boot = bytearray(boot)
+    boot[2], boot[3] = MODES[mode.lower()], SIZES[size] | FREQS[freq.lower()]
+    boot = bytes(boot)
+
+    segments = [
+        (0, boot.ljust(SECTOR, b"\xff") + blank_config),   # bootloader, blank boot config (rboot writes its defaults)
+        (parts["fw"]["addr"], fw),                         # stock firmware, slot 0
+        (parts["fs"]["addr"], fs),                         # factory filesystem, slot 0
+    ]
+    payload = mkslot.segmented_payload(a.stage, segments)
+
+    # The staging copy must not touch a destination or the stock's reserved area.
+    lo, hi = a.stage, a.stage + len(payload)
+    for dest, blob in segments:
+        end = dest + (len(blob) + SECTOR - 1) // SECTOR * SECTOR
+        if lo < end and dest < hi:
+            sys.exit(f"staging area {lo:#x}-{hi:#x} overlaps the segment at {dest:#x}")
+    if hi > 0x1FB000:
+        sys.exit("staging area reaches the rf_cal / sys_params sectors")
+
+    flags = mkslot.FLAG_SEGMENTED | (mkslot.FLAG_DRY_RUN if a.dry_run else 0)
+    image = eboot + mkslot.build(open(a.stub, "rb").read(), payload, flags)
+    open(a.output, "wb").write(image)
+    print(f"{a.output}: {len(image)} bytes (payload {len(payload)}: boot {len(boot)}, fw {len(fw)}, fs {len(fs)}; stage at {a.stage:#x})")
+
+
+if __name__ == "__main__":
+    main()

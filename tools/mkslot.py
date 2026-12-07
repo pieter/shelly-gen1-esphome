@@ -20,6 +20,8 @@ BLOB_VERSION = 1
 
 
 FLAG_DRY_RUN = 1
+FLAG_SEGMENTED = 2
+SECTOR = 4096
 
 
 def build(stub: bytes, payload: bytes, flags: int = 0) -> bytes:
@@ -30,6 +32,26 @@ def build(stub: bytes, payload: bytes, flags: int = 0) -> bytes:
     header = BLOB_MAGIC + struct.pack("<II", BLOB_VERSION | (flags << 8), len(payload)) + hashlib.sha256(payload).digest()
     image = stub.ljust(BLOB_OFFSET, b"\xff") + header + payload
     return image.ljust((len(image) + 3) & ~3, b"\xff")
+
+
+def segmented_payload(stage: int, segments: list) -> bytes:
+    """Payload for FLAG_SEGMENTED: a table sector, then the segments back to back.
+
+    segments: [(flash address, data)]. Addresses must be sector aligned; data is
+    padded with 0xFF to whole sectors. `stage` is where the stub may stage a copy of
+    the payload (needed when installing would overwrite the payload; 0 = nowhere).
+    """
+    if len(segments) > 8:
+        sys.exit("at most 8 segments")
+    table = struct.pack("<II", len(segments), stage)
+    data = b""
+    for dest, blob in segments:
+        if dest % SECTOR:
+            sys.exit(f"segment address {dest:#x} is not sector aligned")
+        blob = blob.ljust((len(blob) + SECTOR - 1) // SECTOR * SECTOR, b"\xff")
+        table += struct.pack("<II", dest, len(blob))
+        data += blob
+    return table.ljust(SECTOR, b"\xff") + data
 
 
 def main() -> None:

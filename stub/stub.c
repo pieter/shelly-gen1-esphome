@@ -11,19 +11,30 @@ extern int SPIWrite(u32 addr, void *src, u32 len);
 extern int SPIEraseSector(u32 sector);
 extern void uart_div_modify(u32 uart_no, u32 divisor);
 
+/* Hardware watchdog registers (as in the Arduino core: 0x900 bit 0 enables, writing 0x73 to 0x914 feeds). */
+#define WDT_CTL (*(volatile u32 *)0x60000900)
+#define WDT_REG1 (*(volatile u32 *)0x60000904)
+#define WDT_OP (*(volatile u32 *)0x60000908)
+#define WDT_OP_ND (*(volatile u32 *)0x6000090C)
+#define WDT_FEED (*(volatile u32 *)0x60000914)
+static void feed(void) { WDT_FEED = 0x73; }
+
 static u8 buf_a[SECTOR] __attribute__((aligned(4)));
 static u8 buf_b[SECTOR] __attribute__((aligned(4)));
 
 static int rom_read(void *ctx, u32 addr, void *dst, u32 len) {
   (void)ctx;
+  feed();
   return SPIRead(addr, dst, len);
 }
 static int rom_erase(void *ctx, u32 sector) {
   (void)ctx;
+  feed();
   return SPIEraseSector(sector);
 }
 static int rom_write(void *ctx, u32 addr, const void *src, u32 len) {
   (void)ctx;
+  feed();
   return SPIWrite(addr, (void *)src, len);
 }
 static void rom_log(void *ctx, const char *msg, u32 a, u32 b) {
@@ -46,6 +57,7 @@ void stub_main(void) {
   /* After the stock updater's reset the APB clock is 80 MHz (measured on the rig). */
   uart_div_modify(0, 80000000u / 115200u);
   ets_printf("\r\n[stub] Shelly -> ESPHome stub, built " __DATE__ " " __TIME__ "\r\n");
+  ets_printf("[stub] watchdog registers: ctl 0x%x reg1 0x%x op 0x%x op_nd 0x%x\r\n", WDT_CTL, WDT_REG1, WDT_OP, WDT_OP_ND);
 
   static const flash_ops ops = {rom_read, rom_erase, rom_write, rom_log, 0};
   stub_result r = stub_run(&ops, buf_a, buf_b);
@@ -58,6 +70,8 @@ void stub_main(void) {
      * The hardware watchdog resets the spinning stub after about 28 s.
      */
     ets_printf("[stub] done; waiting for the watchdog reset (about 30 s)\r\n");
+    WDT_CTL |= 1; /* make sure it is armed, then stop feeding it */
+    ets_printf("[stub] watchdog registers now: ctl 0x%x reg1 0x%x op 0x%x\r\n", WDT_CTL, WDT_REG1, WDT_OP);
   } else {
     ets_printf("[stub] nothing more to do; the watchdog will reset the board\r\n");
   }

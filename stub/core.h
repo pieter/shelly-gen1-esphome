@@ -8,7 +8,19 @@
  * Slot image layout (see tools/mkslot.py):
  *   +0x0000            stub image (plain 0xE9 ESP8266 image)
  *   +BLOB_OFF          "SHFEBLOB", u32 version|flags<<8, u32 payload size, sha256
- *   +BLOB_OFF+48       payload: ESPHome firmware.bin (eboot at +0, app at +0x1000)
+ *   +BLOB_OFF+48       payload
+ *
+ * Two kinds of payload:
+ *   plain       ESPHome firmware.bin (eboot at +0, app at +0x1000), installed at flash 0.
+ *   segmented   (FLAG_SEGMENTED) a table in the first sector, then sector-aligned
+ *               segments written to arbitrary flash addresses. Used to restore the
+ *               stock firmware with its filesystem.
+ *     table: u32 count, u32 stage address, count x {u32 dest, u32 len}
+ *
+ * Two ways to run:
+ *   from a stock slot  rboot's config at 0x1000 says where we are (forward path).
+ *   standalone         no rboot config: eboot loaded us from flash 0x1000, the blob
+ *                      follows at 0x1000 + BLOB_OFF (restore path from ESPHome).
  */
 #ifndef CORE_H
 #define CORE_H
@@ -21,8 +33,12 @@
 #define BLOB_HDR 48u
 #define BLOB_VERSION 1u
 #define FLAG_DRY_RUN 1u      /* verify and report, write nothing */
-#define MAX_PAYLOAD 0xF8000u /* ESPHome's app region in a 1 MB flash map */
+#define FLAG_SEGMENTED 2u    /* payload is a segment table plus segments */
+#define MAX_PAYLOAD 0x100000u
 #define MAX_ROMS 4
+#define MAX_SEGS 8
+#define STANDALONE_BASE 0x1000u   /* where eboot's app image (us) starts in flash */
+#define FLASH_RESERVED 0x1FB000u  /* rf_cal and sys_params sit above this on a 2 MB Gen1 flash */
 
 typedef struct {
   int (*read)(void *ctx, u32 addr, void *dst, u32 len);          /* 0 = ok; dst aligned, len % 4 == 0 */
