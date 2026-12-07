@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shelly Gen1 to ESPHome</title>
-<meta name="description" content="Turn a Shelly Gen1 into an ESPHome device with one ordinary update from the Shelly's own web page. No cable, no cloud account.">
+<meta name="description" content="Turn a Shelly Gen1 into an ESPHome device with one update from its own web page. No cable, no cloud account.">
 <style>
   :root {
     color-scheme: light dark;
     --fg:#17202a; --muted:#5d6b78; --bg:#f6f8fa; --card:#fff; --line:#dde3e9; --accent:#0a66c2; --accent-fg:#fff;
-    --ok:#17794a; --okbg:#e5f5ec; --bench:#0a66c2; --benchbg:#e6f0fa; --none:#6b7280; --nonebg:#eceff2;
+    --ok:#17794a; --okbg:#e5f5ec; --bench:#0a66c2; --benchbg:#e6f0fa; --none:#5d6b78; --nonebg:#eceff2;
     --warn:#7a4300; --warnbg:#fff3de; --warnline:#e8c88f; --code:#eef1f4; --shadow:0 1px 2px rgba(20,30,40,.06), 0 4px 14px rgba(20,30,40,.05);
   }
   @media (prefers-color-scheme: dark) { :root {
@@ -32,119 +32,102 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1.1rem 1.2rem; margin:1rem 0; box-shadow:var(--shadow); }
   .note { background:var(--warnbg); border-color:var(--warnline); color:var(--warn); box-shadow:none; font-size:.94rem; }
   .steps { list-style:none; counter-reset:s; padding:0; margin:.6rem 0; }
-  .steps > li { counter-increment:s; position:relative; padding:0 0 0 2.6rem; margin:1rem 0; }
+  .steps > li { counter-increment:s; position:relative; padding:0 0 0 2.6rem; margin:1.1rem 0; }
   .steps > li::before { content:counter(s); position:absolute; left:0; top:-.05rem; width:1.9rem; height:1.9rem; border-radius:50%; background:var(--accent); color:var(--accent-fg); font-weight:700; display:grid; place-items:center; font-size:.95rem; }
   label { display:block; font-weight:600; margin:.9rem 0 .3rem; font-size:.95rem; }
   select, input { width:100%; padding:.65rem .75rem; font:inherit; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--fg); }
-  select:focus, input:focus, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  select:focus, input:focus, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .button { display:block; margin-top:1rem; padding:.8rem 1rem; border-radius:10px; background:var(--accent); color:var(--accent-fg); text-align:center; text-decoration:none; font-weight:700; }
   .button[aria-disabled="true"] { opacity:.4; pointer-events:none; }
   code, pre { font:.86rem ui-monospace,SFMono-Regular,Menlo,monospace; }
   code { background:var(--code); padding:.08rem .35rem; border-radius:5px; }
   pre { overflow-x:auto; background:var(--code); border-radius:10px; padding:.7rem .8rem; margin:.8rem 0 0; }
-  details { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:.8rem 0; box-shadow:var(--shadow); }
-  summary { cursor:pointer; padding:.9rem 1.2rem; font-weight:600; list-style:none; display:flex; justify-content:space-between; gap:1rem; }
-  summary::-webkit-details-marker { display:none; }
-  summary::after { content:"+"; color:var(--muted); font-weight:400; font-size:1.2rem; line-height:1.2; }
-  details[open] > summary::after { content:"–"; }
-  details > div { padding:0 1.2rem 1rem; } details ul { margin:.3rem 0; padding-left:1.2rem; } details li { margin:.35rem 0; }
-  .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin:.4rem 0 1rem; }
-  .chip { padding:.2rem .65rem; border-radius:8px; font-size:.88rem; background:var(--nonebg); color:var(--none); }
-  .chip.real { background:var(--okbg); color:var(--ok); font-weight:600; } .chip.bench { background:var(--benchbg); color:var(--bench); }
-  .legend { font-size:.88rem; color:var(--muted); margin:0 0 .3rem; }
+  .tablecard { padding:.3rem .6rem; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th { text-align:left; color:var(--muted); font-weight:600; font-size:.76rem; text-transform:uppercase; letter-spacing:.05em; padding:.55rem .5rem; border-bottom:1px solid var(--line); }
+  td { padding:.32rem .5rem; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  td small { color:var(--muted); font-size:.76rem; font-weight:400; margin-left:.45rem; white-space:nowrap; }
+  td.dev { font-weight:600; } td.get { white-space:nowrap; }
+  .short { display:none; }
+  @media (max-width:32rem) {
+    th, td { padding-left:.35rem; padding-right:.35rem; } td { font-size:.88rem; }
+    td small { display:block; margin-left:0; line-height:1.15; }
+    .long { display:none; } .short { display:inline; }
+  }
+  .pill { display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.8rem; font-weight:600; background:var(--nonebg); color:var(--none); white-space:nowrap; }
+  .pill.real { background:var(--okbg); color:var(--ok); } .pill.bench { background:var(--benchbg); color:var(--bench); }
+  ul { margin:.4rem 0; padding-left:1.2rem; } li { margin:.3rem 0; }
   footer { margin-top:3rem; padding-top:1.2rem; border-top:1px solid var(--line); }
 </style>
 </head>
 <body>
 <main>
 <h1>Shelly Gen1 to ESPHome</h1>
-<p class="lead">Turn a Shelly Gen1 into an ESPHome device with one ordinary update from the Shelly's own web page. No cable, no cloud account.</p>
+<p class="lead">Turn a Shelly Gen1 into an ESPHome device with one update from its own web page. No cable, no cloud account.</p>
 <div class="badges" id="badges">
   <span class="badge">Works on a real Shelly 2.5</span>
   <span class="badge bench">Converted on the bench: nine models</span>
 </div>
 
 <div class="card note">
-<strong>Early release.</strong> Converting replaces the Shelly's firmware. Going back to stock is possible, but it needs a computer and Shelly's own firmware file (see <a href="#back">Going back</a>).
-Do it on a device you can reach, keep the power on while it updates, and do not unplug it. Not affiliated with Shelly or Allterco.
+<strong>Early release.</strong> Tested on a desk, not yet in a wall. Converting replaces the firmware; going back needs a computer (<a href="#back">below</a>). Keep the power on while it updates. Not affiliated with Shelly or Allterco.
 </div>
 
 <h2>Convert a device</h2>
 <ol class="steps">
-<li><strong>Check that it qualifies.</strong>
-  <p>A mains-powered <strong>Shelly Gen1</strong> (the ESP8266 ones: Shelly 1, 1PM, 2.5, Plug S, RGBW2, i3, Uni and so on). Gen2 and the Plus/Pro devices are different, and battery devices are not offered.</p>
-  <p>Its stock firmware should be <strong>1.10 to 1.14</strong>, or the August 2019 factory build, which is what has been tried. For anything else, update it first from the Shelly's own page.</p>
-  <p class="muted">Not sure of the model? Open <code>http://&lt;its IP&gt;/shelly</code>; the <code>type</code> field is the model code. Also set a login under Settings (<em>Restrict login</em>), because a Shelly without one accepts an update from any web page on your network.</p>
+<li><strong>Check the firmware.</strong> Stock 1.10 to 1.14, or the August 2019 factory build. Anything else: update it from its own page first.
+  <p class="muted">Also set a login there (<em>Restrict login</em>); without one, any web page on your network can update the Shelly.</p>
 </li>
-<li><strong>Get your link.</strong>
+<li><strong>Pick the model and enter its IP address.</strong>
   <div class="card">
     <label for="model">Model</label>
     <select id="model"></select>
     <label for="ip">IP address of the Shelly</label>
-    <input id="ip" inputmode="decimal" placeholder="192.168.1.50" autocomplete="off">
+    <input id="ip" inputmode="decimal" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.50">
     <p class="muted" id="status" role="status"></p>
     <a class="button" id="open" aria-disabled="true" target="_blank" rel="noopener">Start the update</a>
     <pre id="cmd" hidden></pre>
-    <noscript><p>Open <code>http://&lt;IP of the Shelly&gt;/ota?url=http://__DOMAIN__/&lt;MODEL&gt;.zip</code> in a browser, with your model code (for example <code>SHSW-25</code>).</p></noscript>
+    <noscript><p>Open <code>http://&lt;IP of the Shelly&gt;/ota?url=http://__DOMAIN__/&lt;MODEL&gt;.zip</code>, with your model code (for example <code>SHSW-25</code>).</p></noscript>
   </div>
-  <p class="muted">This opens the Shelly's own update address. The Shelly then downloads a package of about 400 KB from <code>__DOMAIN__</code> over plain HTTP (the stock updater cannot use anything else) and restarts.</p>
+  <p class="muted">The Shelly fetches a package of about 400 KB from <code>__DOMAIN__</code> over plain HTTP, the only thing its updater can do, and restarts.</p>
 </li>
-<li><strong>Wait a minute, then join <em>Shelly Setup</em>.</strong>
-  <p>The Shelly goes quiet while it installs. Afterwards it opens a Wi-Fi network called <strong>Shelly Setup</strong>. Join it with a phone or computer and choose your Wi-Fi in the page that opens (or browse to <code>192.168.4.1</code>).</p>
-</li>
-<li><strong>Adopt it in ESPHome.</strong>
-  <p>The device joins your Wi-Fi and appears as <em>discovered</em> in the ESPHome dashboard or Home Assistant. Choose <em>Adopt</em>: ESPHome builds the full configuration for the model and installs it over the air.</p>
-</li>
+<li><strong>Join <em>Shelly Setup</em> after a minute</strong> and choose your Wi-Fi (or open <code>192.168.4.1</code>).</li>
+<li><strong>Adopt it in ESPHome.</strong> It appears as <em>discovered</em> in the ESPHome dashboard or Home Assistant; <em>Adopt</em> installs the full configuration for the model.</li>
 </ol>
-<p class="muted">If nothing happens within a few minutes, the Shelly is still on its stock firmware and nothing was changed. Check the IP address and try again.</p>
+<p class="muted">Nothing after a few minutes? The Shelly is unchanged: check the IP address and try again.</p>
 
-<h2>What has been tested</h2>
-<details open>
-<summary>On a real Shelly 2.5</summary>
-<div>
-<p>A unit with the August 2019 factory firmware, on a desk and powered from a USB power bank, with every step done over the air:</p>
-<ul>
-<li>Converted straight from this site, then set up Wi-Fi in <em>Shelly Setup</em> and adopted in the ESPHome dashboard.</li>
-<li>The full configuration (relays, inputs, power meters, temperature) was then installed over the air and the unit ran it.</li>
-<li>Back to stock firmware two ways (the restore image through ESPHome, and Shelly's own updater), and converted again each time.</li>
-</ul>
+<h2>Compatibility</h2>
+<div class="card tablecard">
+<table>
+<thead><tr><th>Device</th><th>Support</th><th>Package</th></tr></thead>
+<tbody id="compat"></tbody>
+</table>
 </div>
-</details>
-<details>
-<summary>On a test bench: nine models, many firmware versions</summary>
-<div>
+<p class="muted"><span class="pill real">Real device</span> converted, set up and put back on a real unit. <span class="pill bench">Bench</span> converted on a test board laid out like the device. <span class="pill">Assumed</span> same chip and updater as the tested ones, never tried.</p>
+<p><strong>Not supported:</strong></p>
 <ul>
-<li><strong>Models:</strong> Shelly 1, 1PM, 2.5, Plug S, Plug2, RGBW2, i3, Uni and Duo converted on a board laid out like each model.</li>
-<li><strong>Firmware:</strong> stock 1.10, 1.11, 1.12, 1.13 and 1.14 (Shelly 2.5), and the 2019 build from either of its two slots.</li>
-<li><strong>Going back:</strong> verified for the Shelly 2.5, Shelly 1 and Plug S.</li>
+<li>Battery-powered devices (H&amp;T, Door/Window, Flood, Smoke, Button)</li>
+<li>Devices without an ESP8266 (the first Plug, Plug AU/IT/UK, Sense, 4Pro, Motion, TRV)</li>
+<li>Gen2 and newer (Plus, Pro, Mini)</li>
 </ul>
-</div>
-</details>
-<details>
-<summary>What has not been tested</summary>
-<div>
-<ul>
-<li>A unit installed in a wall and switching mains loads.</li>
-<li>Stock builds between the 2019 one and 1.10.</li>
-<li>Losing power during the update (left out on purpose).</li>
-<li>The other models in the list below. They share the layout and updater of the tested ones, but no such device was available. The Shelly 2, 1L, Dimmer 2 and EM cannot run on a bare bench board at all.</li>
-</ul>
-</div>
-</details>
 
 <h2 id="back">Going back</h2>
-<p>This site holds no Shelly firmware, so it cannot restore the original. Going back is one command on a computer that has ESPHome: it fetches Shelly's own firmware package from Shelly, builds the restore image and uploads it through ESPHome:</p>
+<p>This site holds no Shelly firmware, so it cannot restore the original. One command on a computer with ESPHome does: it fetches Shelly's own package, builds the restore image and uploads it through ESPHome.</p>
 <pre>shelly-esphome --restore --model SHSW-25 --yaml your-device.yaml --flash 192.168.1.50</pre>
-<p>Details, a variant for a full backup of your unit, and what comes back: <a href="https://github.com/__REPO__#going-back-to-the-stock-firmware">README</a>. Wi-Fi settings are not kept unless you restore from a backup, so the Shelly starts in its own setup mode.</p>
 
-<h2>Models</h2>
-<p class="legend"><span class="chip real">real device</span> <span class="chip bench">test bench</span> <span class="chip">not tested</span></p>
-<div class="chips" id="models"></div>
+<h2>Command line</h2>
+<p>For a terminal, or your own firmware, <code>shelly-esphome</code> does the same and more:</p>
+<ul>
+<li>installs <strong>your own</strong> ESPHome firmware (a compiled <code>firmware.bin</code> or a YAML) instead of the generic one</li>
+<li><strong>flashes a Shelly over the air</strong> in one command, or writes the package as a zip</li>
+<li><strong>goes back to stock</strong> (<code>--restore</code>), and can build the stub from source instead of downloading it</li>
+</ul>
+<pre>uvx --from git+https://github.com/__REPO__ shelly-esphome --help</pre>
+<p><a href="https://github.com/__REPO__#use-your-own-firmware-command-line">Read the README</a> for the options and examples.</p>
 
 <footer class="muted">
-<p>Source, design notes and test results: <a href="https://github.com/__REPO__">github.com/__REPO__</a>. Checksums of every package: <a href="packages.json">packages.json</a>, <a href="SHA256SUMS">SHA256SUMS</a>.</p>
-<p>Want your own firmware, a command line, or to build everything yourself? See <a href="https://github.com/__REPO__#use-your-own-firmware-command-line">Use your own firmware</a>.</p>
-<p>Why plain HTTP? The stock Shelly updater cannot use HTTPS and does not check signatures, the same as Shelly's own update server. The packages contain no secrets and no Shelly firmware. Compare a download with the checksums if you want to be sure of what you flash.</p>
+<p>Source, test results and design notes: <a href="https://github.com/__REPO__">github.com/__REPO__</a>. Checksums: <a href="packages.json">packages.json</a>, <a href="SHA256SUMS">SHA256SUMS</a>. The packages contain no Shelly firmware and no secrets.</p>
 </footer>
 </main>
 <script>
@@ -153,39 +136,52 @@ const sel = document.getElementById('model'), ip = document.getElementById('ip')
       status = document.getElementById('status'), cmd = document.getElementById('cmd');
 const pk = DATA.packages, names = Object.keys(pk);
 const label = m => (pk[m].name ? pk[m].name + ' (' + m + ')' : m + ' (' + pk[m].app + ')');
+const TIERS = [['real', 'Real device'], ['bench', 'Bench'], ['none', 'Assumed']];
 const tier = m => pk[m].real ? 'real' : (pk[m].status === 'verified' ? 'bench' : 'none');
+const rank = m => TIERS.findIndex(([t]) => t === tier(m));
 const byLabel = (a, b) => label(a).localeCompare(label(b));
-const groups = [['real', 'Tested on a real device'], ['bench', 'Tested on a test bench'], ['none', 'Not tested yet']];
+const order = [...names].sort((a, b) => rank(a) - rank(b) || byLabel(a, b));
 
 sel.innerHTML = '<option value="">Choose the model…</option>';
-for (const [t, title] of groups) {
-  const list = names.filter(m => tier(m) === t).sort(byLabel);
+for (const [t, title] of [['real', 'Real device'], ['bench', 'Bench tested'], ['none', 'Assumed to work']]) {
+  const list = order.filter(m => tier(m) === t);
   if (!list.length) continue;
   const g = document.createElement('optgroup'); g.label = title;
   for (const m of list) { const o = document.createElement('option'); o.value = m; o.textContent = label(m); g.appendChild(o); }
   sel.appendChild(g);
 }
-const chips = document.getElementById('models');
-for (const m of [...names].sort((a, b) => ['real', 'bench', 'none'].indexOf(tier(a)) - ['real', 'bench', 'none'].indexOf(tier(b)) || byLabel(a, b))) {
-  const c = document.createElement('span'); c.className = 'chip' + (tier(m) === 'none' ? '' : ' ' + tier(m));
-  c.textContent = pk[m].name || m; c.title = m; chips.appendChild(c);
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const body = document.getElementById('compat');
+for (const m of order) {
+  const p = pk[m], tr = el('tr');
+  const dev = el('td', 'dev', p.name || m); if (p.name) dev.appendChild(el('small', '', m));
+  const sup = el('td'); sup.appendChild(el('span', 'pill ' + (tier(m) === 'none' ? '' : tier(m)), TIERS[rank(m)][1]));
+  const get = el('td', 'get'), a = el('a');
+  a.appendChild(el('span', 'long', m + '.zip')); a.appendChild(el('span', 'short', 'Download'));
+  a.href = p.file; a.title = m + '.zip, ' + (p.size / 1048576).toFixed(1) + ' MB';   // relative: the same scheme as this page
+  get.appendChild(a);
+  tr.appendChild(dev); tr.appendChild(sup); tr.appendChild(get); body.appendChild(tr);
 }
 const nBench = names.filter(m => pk[m].status === 'verified').length, nReal = names.filter(m => pk[m].real).length;
 document.getElementById('badges').innerHTML =
   (nReal ? '<span class="badge">Works on a real Shelly 2.5</span>' : '') +
   '<span class="badge bench">Converted on the bench: ' + nBench + ' models</span>';
 
+// Phones in much of Europe show a number pad with a comma and no dot: take commas (and spaces, a pasted http://) as dots.
+const cleanIp = v => v.trim().replace(/^https?:\/\//i, '').replace(/[\/:].*$/, '').replace(/[,;،。·\s]+/g, '.').replace(/^\.+|\.+$/g, '');
 function update() {
-  const m = sel.value, v = ip.value.trim();
+  const m = sel.value, raw = ip.value.trim(), v = cleanIp(ip.value);
   const okIp = /^(\d{1,3})(\.\d{1,3}){3}$/.test(v) && v.split('.').every(n => +n <= 255);
   if (m && okIp) {
     const link = 'http://' + v + '/ota?url=http://' + DATA.domain + '/' + pk[m].file;
     open_.href = link; open_.removeAttribute('aria-disabled'); cmd.hidden = false;
     cmd.textContent = 'curl "' + link + '"';
-    status.textContent = tier(m) === 'none' ? 'This model has not been tested on a real device or on the bench. It uses the same layout and updater as the tested ones.' : '';
+    status.textContent = ((v !== raw ? 'Reading that as ' + v + '. ' : '') +
+      (tier(m) === 'none' ? 'Not tried on a real device or the bench; same chip and updater as the tested models.' : '')).trim();
   } else {
     open_.removeAttribute('href'); open_.setAttribute('aria-disabled', 'true'); cmd.hidden = true;
-    status.textContent = m && !v ? 'Enter the IP address of the Shelly.' : (v && !okIp ? 'That is not an IPv4 address.' : '');
+    status.textContent = m && !raw ? 'Enter the IP address of the Shelly.' : (raw && !okIp ? 'That is not an IPv4 address (like 192.168.1.50).' : (okIp ? 'Choose the model.' : ''));
   }
 }
 sel.addEventListener('change', update); ip.addEventListener('input', update); update();
