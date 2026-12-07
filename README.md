@@ -35,6 +35,9 @@ Dimmer 2 and EM cannot run on a bare bench board. Measurements, limits and open 
 3. The firmware advertises a `dashboard_import` URL, so the ESPHome dashboard offers to **adopt** it and installs the full
    configuration for the model (`models/*.yaml`) over the air.
 
+Set a login on the Shelly first (Settings, *Restrict login*): without one, any web page on your network can trigger its
+updater. If nothing happens within a few minutes, the Shelly is unchanged: check the IP address and try again.
+
 The packages contain no Shelly firmware: the stock updater only needs a manifest with the model's app name, an `fw` part
 and a tiny `fs` part (DESIGN.md has exactly what it accepts per model).
 

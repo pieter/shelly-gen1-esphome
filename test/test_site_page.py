@@ -97,6 +97,16 @@ class SitePageTests(unittest.TestCase):
         self.assertTrue(all(row["href"].endswith(".zip") and "/" not in row["href"] for row in r["rows"]))   # relative links
         self.assertEqual([g[0] for g in r["options"]], ["Real device", "Bench tested", "Assumed to work"])
 
+    def test_the_assumed_devices_wait_behind_one_link(self):
+        r = self.run_page()
+        self.assertEqual([row["hidden"] for row in r["rows"]], [False] * 9 + [True] * 17)   # only the tried ones show
+        m = r["more"]
+        self.assertEqual(m["label"], "Show 17 more devices (assumed to work)")
+        self.assertEqual((m["hidden0"], m["hidden1"], m["hidden2"]), (17, 0, 17))           # shows them, then hides them again
+        self.assertEqual((m["label1"], m["label2"]), ("Hide 17 more devices (assumed to work)", m["label"]))
+        self.assertEqual(m["colSpan"], 3)
+        self.assertEqual(len(r["options"]), 3)                                               # the model pickers still list all 26
+
     def test_the_ip_field_takes_commas_and_pasted_urls(self):
         same = "http://192.168.0.95/ota?url=http://shelly.example/SHSW-25.zip"
         r = self.run_page(ips=[("SHSW-25", v) for v in ("192.168.0.95", "192,168,0,95", "192,168,0,95,", "http://192.168.0.95/",

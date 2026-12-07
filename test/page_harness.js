@@ -24,10 +24,18 @@ const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.
 (async () => {
   new Function(scripts[1] + '\nglobalThis.__page = {sel, ip, drop, picker, out, open_, status, cmd, zipsel};')();
   const P = global.__page, result = { rows: [], ips: [], steps: [], options: [] };
-  for (const r of els.compat.children) {
+  const rowEls = [...els.compat.children], isDevice = r => r.children.length >= 3;
+  for (const r of rowEls.filter(isDevice)) {
     const link = r.children[2].children[0];
     result.rows.push({ dev: r.children[0].textContent, pill: r.children[1].children[0].className + '|' + r.children[1].children[0].textContent,
-                       href: link.href, title: link.title });
+                       href: link.href, title: link.title, hidden: !!r.hidden });
+  }
+  const moreRow = rowEls.find(r => !isDevice(r));
+  if (moreRow) {   // the link that shows the assumed devices
+    const b = moreRow.children[0].children[0], hiddenNow = () => rowEls.filter(r => isDevice(r) && r.hidden).length;
+    result.more = { label: b.textContent, colSpan: moreRow.children[0].colSpan, hidden0: hiddenNow() };
+    b.listeners.click(); result.more.hidden1 = hiddenNow(); result.more.label1 = b.textContent;
+    b.listeners.click(); result.more.hidden2 = hiddenNow(); result.more.label2 = b.textContent;
   }
   result.options = P.sel.children.map(g => [g.label, g.children.length]);
   for (const [model, ip] of INPUT.ips) {
