@@ -290,6 +290,26 @@ read out over serial (ESP8266EX, 2 MB Winbond flash; one clean full read, kept p
   installs when started by this bootloader after a stock-initiated reset. A hand-built bench test (hardware reset, no
   stock updater) stalled after about 35 sectors; it has no control run with the new bootloader and is not conclusive.
 
+### The real Shelly 2.5, end to end (2026-12-07)
+
+The pristine unit (firmware 20190807-153757/???, old bootloader) was converted and adopted. What worked and what did not:
+- **Our site's package was rejected** by the 2019 updater. It sends no User-Agent and no Range header, only
+  `X-MGOS-FW-Version: esp8266 1.0 20190807-153757/???`. With the minimal manifest it downloaded for about 4 s, then
+  restarted and came back as stock (the zip had only been read as far as the first part; a 256 KiB filesystem part
+  made no difference). With a manifest in the layout of Shelly's own 1.5.6 package (fw part replaced, other parts
+  and files as shipped) it accepted the package. The smallest manifest the 2019 updater takes is not yet known.
+- Under the old bootloader the stub ran as designed after the stock-initiated reset: found the config at `0x1000`,
+  verified the payload, installed in about 3 s, reset through the watchdog (`rst cause:4`), and eboot started ESPHome.
+  The earlier bench stall was an artifact of the hardware-reset test setup.
+- ESPHome came up on `192.168.4.1` with the captive portal; entering the home Wi-Fi there worked first time; the node
+  advertised `shelly-<mac>` with the model's import URL (`models/SHSW-25.yaml@main`) and the dashboard offered it.
+  Adopting it wrote a config that includes the YAML from GitHub; the dashboard compiled it (439 KB), uploaded it over
+  the air (315,840 bytes gzipped), and the unit rebooted into the full configuration: two relays, two inputs, the
+  ADE7953 power meters, temperature, API with encryption, OTA.
+- Images kept privately: the pristine factory image, the converted unit's flash, and the pristine firmware with the
+  Wi-Fi filesystem from the conversion run (the old unit as it was, for replaying on the bench).
+- The 2019 firmware sends no User-Agent, so the app name cannot be read from the request for such units.
+
 ### Hardware watchdog
 
 - Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with
