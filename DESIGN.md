@@ -327,6 +327,11 @@ slot 1. Half-specified addresses leave the fs part without a target, so the upda
 four (from `tools/models.json`); `tools/verify_package.py` checks for them. With this manifest all nine verified models
 converted again (regression run), and the 2.5 converts in both directions on the old bootloader.
 
+Live check after the fix was deployed (bench, replay of the 2019 unit, Shelly's own update to 1.14, so running from slot 1
+with the old bootloader): `http://<ip>/ota?url=http://shelly.frim.nl/SHSW-25.zip` converted it. The stub found the config at
+`0x1000`, verified the payload, staged it at `0x108000` (it was running from slot 0 after the landing), installed and
+reset through the watchdog.
+
 Also measured on the bench, replaying the unit's own 2019 image:
 - Shelly's own update from the 2019 firmware to 1.14.0 works (about 20 s) and **does not touch the bootloader**:
   sector 0 is byte-identical afterwards (`rBoot v1.2.1 - richardaburton@gmail.com`); the update writes 1.14.0 into slot 1,
