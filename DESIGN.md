@@ -361,6 +361,17 @@ Wi-Fi through its own access point, and its offered update to 1.14.0 was not tak
   without relays or inputs. `models/SHSW-1.yaml` adds the Shelly 1's relay (GPIO4) and input (GPIO5), both from Shelly's pinout and
   the ESPHome device database; the site's Shelly 1 package carries it from now on. `test/test_models.py` checks every model file.
 
+**Back to the bootstrap, ready to adopt again (same day).** The Shelly 1 was then put back on the hosted bootstrap: the payload of
+the site's `SHSW-1.zip` (verified with `verify_package.py`, hash checked against the package header, adoption URL inside),
+uploaded with a standalone stdlib OTA uploader (the ESPHome OTA protocol without ESPHome; kept outside the repository in
+`~/gosund-flash/ota_upload.py`, tested against a local fake device and for real on this unit). Afterwards the unit, by then on mains
+and no longer on the serial adapter, answered without an API key, with no entities and no encryption, advertising the
+Shelly 1 adoption URL: the hosted bootstrap. It rejoined the Wi-Fi by itself although the bootstrap holds no Wi-Fi settings: the
+chip keeps the network it was given earlier (through the portal) in its own flash, so a re-flashed bootstrap is adoptable without
+the portal, and those settings only go away with a flash erase or a restore. The dashboard will not list a node whose name it already
+has a config for, so `shelly-e0e9a4.yaml` (and its key in `secrets.yaml`) was removed; the Device Builder then listed `shelly-e0e9a4`
+as importable with `models/SHSW-1.yaml`. (No serial log of that reboot: the adapter had been unplugged.)
+
 A second second-hand unit, a Shelly 2.5 that "never came online", turned out healthy: its flash held working stock firmware
 (1.9.4 / 1.13.0) and another network's Wi-Fi settings. Flashed over serial with ESPHome and the SHSW-25 model after a full backup,
 it joined the owner's Wi-Fi 9 s after power-up, found the ADE7953 on I2C `0x38` and reports all 10 entities. Relays not
