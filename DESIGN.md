@@ -394,7 +394,7 @@ with HTTP allowed could. Not verified against Cloudflare itself.
 | Cloudflare Pages / Workers default domains | 301 to HTTPS | not usable |
 | Netlify, Vercel, Firebase Hosting, Neocities, GitLab Pages | 301/308/302 to HTTPS | not usable |
 | jsDelivr, unpkg, statically.io | 301 to HTTPS | not usable |
-| GitHub Pages (`github.io`) | served: an old site answered 200 over HTTP; the HTTPS redirect is the optional "Enforce HTTPS" setting | fresh repo not yet tried |
+| GitHub Pages (`github.io`) | **not for a fresh repo**: a new site answers 301 to HTTPS (`https_enforced: true` from the start) and the API refuses to turn it off (`The certificate does not exist yet`, still after 10 minutes, although HTTPS works through the shared certificate). An old pre-2016 site did answer 200 over HTTP. A custom domain probably allows it (the setting is documented as optional there); not tried, needs a domain | tried 2026-12-07 with a throwaway repo |
 | Surge.sh | served: existing sites answer 200 over HTTP, with `Content-Length`, 206 for ranges | free, no card; small operator |
 | Google Cloud Storage (`http://storage.googleapis.com/<bucket>/<file>`) | served, `Content-Length`, 206 for ranges | free tier is enough, but needs a billing account |
 | SourceForge file releases | 302 to an `http://` mirror | long redirect URL, mirrors vary; untried with a Shelly |
