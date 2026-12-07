@@ -186,6 +186,9 @@ delivered with `/ota?url=`:
 
 ### Forward path
 
+- A real Shelly 2.5 config (ADE7953, relays, inputs, logger, API, web server, fallback
+  AP; 460,832 byte payload, 477 KB slot image) converts and boots through the slot 0
+  staging path. It restores to stock through its own OTA.
 - Package landing in slot 1: install in place. Landing in slot 0 (stock first moved
   to slot 1 with a repack of the official package): stage in slot 1, install. Both end
   in ESPHome answering on its API port in one OTA.
@@ -254,6 +257,10 @@ the password). `scripts/rig_restore.sh` rewrites it in about 25 s.
 - Whether the ESPHome OTA paths other than `esphome upload` (dashboard, web server
   `/update`) accept the 934 KB restore image; the uncompressed size is above the free
   sketch space, so it relies on the gzip upload.
+- Restore size limit: the gzipped restore image (about 516 KiB) must fit beside the
+  running ESPHome app below `0xFB000`. A 457 KB Shelly 2.5 build (ADE7953, relays,
+  inputs, web server) restores fine; apps above roughly 490 KB need a smaller ESPHome
+  firmware first. `mkrestore.py` warns about it.
 - Keeping the stock Wi-Fi settings across the restore (the stub could carry them
   over from a backup the user makes before converting).
 - Other Gen1 models: boot-config address `0x7000` instead of `0x1000` (Dimmer 2,

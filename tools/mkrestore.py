@@ -18,6 +18,7 @@ redistributed. The first sector (eboot) is taken from an ESPHome firmware.bin so
 image starts with the bootloader the device already has.
 """
 import argparse
+import gzip
 import json
 import sys
 import zipfile
@@ -87,6 +88,16 @@ def main() -> None:
     flags = mkslot.FLAG_SEGMENTED | (mkslot.FLAG_DRY_RUN if a.dry_run else 0)
     image = eboot + mkslot.build(open(a.stub, "rb").read(), payload, flags)
     open(a.output, "wb").write(image)
+
+    # ESPHome's updater stages the gzipped upload in the free flash below 1 MB (0xFB000), so
+    # the running app plus the upload must fit there. The app is the firmware given above.
+    fw_app = open(a.esphome_firmware, "rb").read()
+    gz = (len(gzip.compress(image, 9)) + SECTOR - 1) // SECTOR * SECTOR
+    free = 0xFB000 - (len(fw_app) + SECTOR - 1) // SECTOR * SECTOR
+    print(f"upload: about {gz // 1024} KiB gzipped; free space beside the running {len(fw_app) // 1024} KiB ESPHome app: {free // 1024} KiB")
+    if gz > free:
+        print("WARNING: too big for ESPHome's updater next to that app. Upload a smaller ESPHome firmware first "
+              "(Wi-Fi + OTA only is about 300 KB), then build this image from that firmware.", file=sys.stderr)
     print(f"{a.output}: {len(image)} bytes (payload {len(payload)}: boot {len(boot)}, fw {len(fw)}, fs {len(fs)}; stage at {a.stage:#x})")
 
 

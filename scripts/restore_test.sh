@@ -2,7 +2,7 @@
 # Reverse-path test on the rehearsal board: put the ESPHome bootstrap on it over serial,
 # upload a restore image through ESPHome's own OTA (exactly what a user would do), and
 # capture the serial output.
-# Usage: restore_test.sh <restore-image.bin> <log name> [capture_seconds]
+# Usage: [SKIP_BOOTSTRAP=1] restore_test.sh <restore-image.bin> <log name> [capture_seconds]
 # Needs build/rig-secrets.txt (api_key, ota_password of the bootstrap build) and the
 # ESPHome container's Wi-Fi secrets. Writes logs/<name>.log.
 set -euo pipefail
@@ -13,6 +13,7 @@ TTY=${TTY:-/dev/ttyUSB1}; SHELLY=${SHELLY_IP:-192.168.0.76}
 img=$(docker inspect esphome --format '{{.Config.Image}}'); gid=$(getent group dialout | cut -d: -f3)
 docker rm -f stub-capture >/dev/null 2>&1 || true
 
+if [ -z "${SKIP_BOOTSTRAP:-}" ]; then
 echo "1. ESPHome bootstrap onto the board over serial"
 docker run --rm --user 1000:1000 --group-add "$gid" --device "$TTY" -v "$here/build":/b:ro --entrypoint python3 "$img" \
   -m esptool --port "$TTY" --baud 460800 write-flash 0x0 /b/esphome-bootstrap.bin 2>&1 | grep -E "Wrote|Hash|rror" | sed 's/^/  /'
@@ -20,6 +21,7 @@ echo "2. waiting for ESPHome's OTA port"
 for i in $(seq 60); do (exec 3<>/dev/tcp/$SHELLY/8266) 2>/dev/null && break; sleep 2; done
 (exec 3<>/dev/tcp/$SHELLY/8266) 2>/dev/null || { echo "ESPHome did not come up" >&2; exit 1; }
 sleep 3
+else echo "1-2. (SKIP_BOOTSTRAP: using whatever ESPHome firmware runs on the board; it must use the rig's OTA password)"; fi
 
 python3 - <<PY | docker exec -i esphome sh -c 'cat > /config/zz-shelly-rig.yaml'
 d = dict(l.strip().split("=", 1) for l in open("$here/build/rig-secrets.txt") if "=" in l)
