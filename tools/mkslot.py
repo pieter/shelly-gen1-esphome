@@ -19,12 +19,15 @@ BLOB_MAGIC = b"SHFEBLOB"
 BLOB_VERSION = 1
 
 
-def build(stub: bytes, payload: bytes) -> bytes:
+FLAG_DRY_RUN = 1
+
+
+def build(stub: bytes, payload: bytes, flags: int = 0) -> bytes:
     if stub[0] != 0xE9:
         sys.exit("stub is not a plain ESP8266 image (first byte is not 0xE9)")
     if len(stub) > BLOB_OFFSET:
         sys.exit(f"stub is {len(stub)} bytes, larger than the {BLOB_OFFSET}-byte reserve")
-    header = BLOB_MAGIC + struct.pack("<II", BLOB_VERSION, len(payload)) + hashlib.sha256(payload).digest()
+    header = BLOB_MAGIC + struct.pack("<II", BLOB_VERSION | (flags << 8), len(payload)) + hashlib.sha256(payload).digest()
     image = stub.ljust(BLOB_OFFSET, b"\xff") + header + payload
     return image.ljust((len(image) + 3) & ~3, b"\xff")
 
@@ -33,11 +36,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stub", required=True)
     ap.add_argument("--payload", help="file to append (default: empty)")
+    ap.add_argument("--dry-run", action="store_true", help="stub verifies and reports but writes nothing")
     ap.add_argument("-o", "--output", required=True)
     a = ap.parse_args()
     stub = open(a.stub, "rb").read()
     payload = open(a.payload, "rb").read() if a.payload else b""
-    image = build(stub, payload)
+    image = build(stub, payload, FLAG_DRY_RUN if a.dry_run else 0)
     open(a.output, "wb").write(image)
     print(f"{a.output}: {len(image)} bytes (stub {len(stub)}, payload {len(payload)})")
 
