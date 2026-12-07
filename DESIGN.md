@@ -351,7 +351,12 @@ Wi-Fi through its own access point, and its offered update to 1.14.0 was not tak
   offline, after the owner entered the Wi-Fi in the portal.
 - **What it shows:** a real Shelly 1, build 1.6.2 (March 2020: between the 2019 build and 1.10, a range that could not
   be rigged on the bench), the old bootloader, and the landing in slot 0 with the stub's staging copy over the running slot.
-- **Not covered:** the relay and the SW input (no mains with the adapter attached, so the relay coil has no supply).
+- **Adoption** (by me, at the owner's request, with the file as published): `esphome run --device` compiled it and the OTA
+  succeeded (306,490 bytes gzipped); the unit then reported exactly its two entities, `Relay` and `Input`, over the encrypted API.
+  ESPHome's cached clone of this repository (refreshed once a day) did not know the new file ("models/SHSW-1.yaml does not
+  exist in repository") until that one cache directory was removed; a dashboard that cloned the repository in the last day
+  shows the same for a model added since, and it clears itself within a day.
+- **Not covered:** the relay and the SW input in use (no mains with the adapter attached, so the relay coil has no supply).
 - **Adoption packages:** until this unit only the SHSW-25 had a model file; every other package adopted `generic.yaml`, a node
   without relays or inputs. `models/SHSW-1.yaml` adds the Shelly 1's relay (GPIO4) and input (GPIO5), both from Shelly's pinout and
   the ESPHome device database; the site's Shelly 1 package carries it from now on. `test/test_models.py` checks every model file.
@@ -620,6 +625,11 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
   Plug S, Bulb, RGBW2 and others), app names, slot addresses, flash size.
 - Larger ESPHome payloads: forward limit is 733,168 bytes of slot image minus the
   stub; the staging copy must fit in the other slot.
+- **ESPHome 2027.3.0 removes the plaintext OTA fallback.** The uploader of 2026.10.2 warned during the Shelly 1 adoption: the
+  device "did not offer OTA encryption; continuing in plaintext ... This plaintext fallback is removed in 2027.3.0". Our bootstrap
+  (and the model files) use `ota: platform: esphome` without encryption and are built with 2026.10.2, so a dashboard of 2027.3 or
+  later could not do the first OTA to a freshly converted bootstrap, which is the adoption step. To look into before then: how the
+  bootstrap can offer OTA encryption without a shared secret, or ESPHome's own route for first installs of an unconfigured node.
 - Shelly 2.5 power channels in `models/SHSW-25.yaml`: swapped and one inverted according to the ESPHome device database,
   unverified here (no load has been connected to a converted unit); see the mains section above.
 
