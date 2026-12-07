@@ -29,6 +29,9 @@ def verify(path: str, app: str | None = None, import_url: str | None = None) -> 
     if m.get("platform") != "esp8266":
         problems.append("platform is not esp8266")
     parts = m["parts"]
+    for key in ("fw", "fs"):
+        if not all(k in parts.get(key, {}) for k in ("addr", "addr1")):
+            problems.append(f"{key} part lacks addr/addr1 (all four addresses are needed, see DESIGN.md)")
     if list(parts) != ["fw", "fs"]:
         problems.append(f"parts are {list(parts)}, expected ['fw', 'fs']")
     order = [n[len(prefix):] for n in names[1:]]

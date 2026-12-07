@@ -310,6 +310,33 @@ The pristine unit (firmware 20190807-153757/???, old bootloader) was converted a
   Wi-Fi filesystem from the conversion run (the old unit as it was, for replaying on the bench).
 - The 2019 firmware sends no User-Agent, so the app name cannot be read from the request for such units.
 
+### Landing slot and the address fields (bench, 2026-12-07)
+
+Every earlier minimal-package test started with the unit running from slot 0, so the package landed in slot 1. A unit
+that was ever updated through Shelly's updater runs from slot 1, and the package must then land in slot 0. Bench board
+replaying the real 2019 unit (old bootloader), stock 1.14.0, serial capture and boot-config readback for every trial:
+
+| Unit runs from | Package lands in | no `addr` fields | fw `addr` only | fw `addr`+`addr1` | all four (fw and fs, `addr`+`addr1`) |
+| --- | --- | --- | --- | --- | --- |
+| slot 0 | slot 1 | converts | downloads, not installed | downloads, not installed | converts |
+| slot 1 | slot 0 | rejected at once | downloads, not installed | downloads, not installed | converts |
+
+Rule: give the `addr`/`addr1` of the fw part **and** of the fs part, or none; none works only when the package lands in
+slot 1. Half-specified addresses leave the fs part without a target, so the updater either rejects the package
+(Uni, Bulb Duo) or downloads it and stops before writing the boot config. `tools/mkpackage.py` now always writes all
+four (from `tools/models.json`); `tools/verify_package.py` checks for them. With this manifest all nine verified models
+converted again (regression run), and the 2.5 converts in both directions on the old bootloader.
+
+Also measured on the bench, replaying the unit's own 2019 image:
+- Shelly's own update from the 2019 firmware to 1.14.0 works (about 20 s) and **does not touch the bootloader**:
+  sector 0 is byte-identical afterwards (`rBoot v1.2.1 - richardaburton@gmail.com`); the update writes 1.14.0 into slot 1,
+  sets `roms_sizes[1]` and flips `current_rom` to 1.
+- The 2019 firmware itself still rejects the package, also with all four addresses. A manifest in the layout of
+  Shelly's 1.5.6 package (extra parts and files as shipped) is accepted. So for firmware older than 1.10 the advice stays:
+  update with Shelly's own updater first, then convert.
+- A hardware-reset (esptool) test of the stub under the old bootloader stalled mid-install; started the way a real
+  update starts it (stock-initiated reset) it works. Treat the hardware-reset result as a test-setup artifact.
+
 ### Hardware watchdog
 
 - Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with
@@ -375,10 +402,8 @@ stub ran and installed. The untestable four share the layout and the updater bui
 ones; they are not proven.
 
 Rules found for the manifest (beyond the 2.5 findings above):
-- Uni and Bulb Duo reject the package if the `fw` part carries `addr`/`addr1`, or if the zip lists
-  the `fs` file before the `fw` file. Plug2 rejects it **without** `addr`/`addr1`. The package
-  builder now writes `addr`/`addr1` only for non-standard layouts, and lists files in the order of
-  the manifest's parts (manifest, `fw`, `fs`).
+- The zip lists the files in the order of the manifest's parts (manifest, `fw`, `fs`); Uni and Bulb Duo reject
+  the other order. The address fields: see "Landing slot and the address fields" below (all four, always).
 - `scripts/manifest_probe.py MODEL` reruns the elimination for any model.
 
 Restore path per model: `mkrestore.py` now takes the boot-config address from the model's package.

@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STAMP = (2026, 12, 7, 0, 0, 0)
 
 
-def minimal(app: str, version: str, image: bytes, fw_addrs=None) -> tuple[str, dict, dict]:
+def minimal(app: str, version: str, image: bytes, fw_addrs=(0x8000, 0x108000), fs_addrs=(0xBB000, 0x1BB000)) -> tuple[str, dict, dict]:
     fs = b"\xff" * 16
     manifest = {
         "name": app,
@@ -30,8 +30,12 @@ def minimal(app: str, version: str, image: bytes, fw_addrs=None) -> tuple[str, d
             "fs": {"src": "fs.bin", "size": len(fs), "cs_sha1": hashlib.sha1(fs).hexdigest()},
         },
     }
-    if fw_addrs:   # only for a non-standard flash layout (Plug2 needs them; Uni and Bulb Duo reject them)
-        manifest["parts"]["fw"].update(addr=fw_addrs[0], addr1=fw_addrs[1])
+    # All four addresses, always. The updater needs them when the package has to land in slot 0 (a unit that was
+    # ever updated through Shelly's updater runs from slot 1) and on the 4 MB layout; but they must be given for the
+    # fw part and the fs part together: with only some of them the updater downloads the package and then does not
+    # install it, or rejects it (Uni, Bulb Duo). Tested on the bench, see DESIGN.md.
+    manifest["parts"]["fw"].update(addr=fw_addrs[0], addr1=fw_addrs[1])
+    manifest["parts"]["fs"].update(addr=fs_addrs[0], addr1=fs_addrs[1])
     return f"{app}-{version}/", manifest, {f"{app}.bin": image, "fs.bin": fs}
 
 
@@ -82,11 +86,11 @@ def main() -> None:
         prefix, manifest, files = from_official(a.official, a.version, a.build_id, image)
     else:
         app = a.app
-        fw_addrs = None
+        fw_addrs, fs_addrs = (0x8000, 0x108000), (0xBB000, 0x1BB000)
         if a.model:
             entry = json.load(open(os.path.join(HERE, "models.json"))).get(a.model)
-            if entry and entry.get("supported") and entry["fw"] != [0x8000, 0x108000]:
-                fw_addrs = tuple(entry["fw"])
+            if entry and entry.get("supported"):
+                fw_addrs, fs_addrs = tuple(entry["fw"]), tuple(entry["fs"])
         if not app:
             if not a.model:
                 sys.exit("give --model, --app or --official")
@@ -94,7 +98,7 @@ def main() -> None:
             if not entry or not entry.get("supported"):
                 sys.exit(f"{a.model}: {'unknown model' if not entry else entry['reason']}")
             app = entry["app"]
-        prefix, manifest, files = minimal(app, a.version, image, fw_addrs)
+        prefix, manifest, files = minimal(app, a.version, image, fw_addrs, fs_addrs)
     write_zip(a.output, prefix, manifest, files)
     print(f"{a.output}: app {manifest['name']}, version {manifest['version']}, fw part {len(image)} bytes")
 

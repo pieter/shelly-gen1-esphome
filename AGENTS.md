@@ -24,7 +24,7 @@ what DESIGN.md already records; inspect live state before acting on a device.
   ESP8266 on a serial port. Do not run them elsewhere without reading them; they erase flash.
 - Package facts that were found by testing and must not be "simplified" (details in DESIGN.md): the manifest needs
   `name` (the model's app name, which is also the first token of the updater's User-Agent), `version`, `platform`, a `fw`
-  part and a tiny `fs` part with `cs_sha1`; the `fw` part carries `addr`/`addr1` only for non-standard layouts; the zip
+  part and a tiny `fs` part with `cs_sha1`; the `fw` and `fs` parts both carry `addr` and `addr1` (all four, always: needed when the package lands in slot 0, and half of them breaks it); the zip
   lists manifest, fw file, fs file in that order; the updater reads plain HTTP only, needs `Content-Length`, accepts 200
   or 206, follows redirects, rejects chunked and `https://`.
 - The packages must never contain Shelly firmware, Wi-Fi credentials or anything private. `tools/verify_package.py` and

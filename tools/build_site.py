@@ -45,8 +45,7 @@ def main() -> None:
         entry = models[model]
         payload = patch_import_url.patch(bootstrap, placeholder, url)
         slot = mkslot.build(stub, payload, 0)
-        fw_addrs = tuple(entry["fw"]) if entry["fw"] != [0x8000, 0x108000] else None
-        prefix, manifest, files = mkpackage.minimal(meta["app"], VERSION, slot, fw_addrs)
+        prefix, manifest, files = mkpackage.minimal(meta["app"], VERSION, slot, tuple(entry["fw"]), tuple(entry["fs"]))
         path = os.path.join(a.output, f"{model}.zip")
         mkpackage.write_zip(path, prefix, manifest, files)
         problems = verify_package.verify(path, meta["app"], url)
