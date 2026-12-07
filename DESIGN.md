@@ -346,6 +346,11 @@ Also measured on the bench, replaying the unit's own 2019 image:
   `build_timestamp` (newer firmware ignores those two). `tools/mkpackage.py` now writes exactly that. It converted the replayed
   2019 unit **directly**, without the update-first step (sector 0 afterwards: eboot, ESPHome app at `0x1000`), and still
   converts 1.14 in both landing directions on the bench.
+- The 2019 firmware and its bootloader handle both slots: with the firmware and its filesystem copied to slot 1 and the boot
+  config pointing there (`scripts/bench_2019_slot1.py`; the unit then answers as `20190807-153757/???` from slot 1), the same
+  package lands in slot 0 and converts it (sector 0 afterwards: eboot, ESPHome app at `0x1000`). So the 2019 build converts
+  from either slot with the one manifest. (`scripts/bench_try.py` can report "no request" for a run in which the unit did fetch
+  and convert; verify by reading sector 0.)
 - A hardware-reset (esptool) test of the stub under the old bootloader stalled mid-install; started the way a real
   update starts it (stock-initiated reset) it works. Treat the hardware-reset result as a test-setup artifact.
 
