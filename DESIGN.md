@@ -214,6 +214,24 @@ delivered with `/ota?url=`:
   verify 1.2 s, stage 12 s, install 12 s, then the reset. Flash afterwards equals the official parts (stock only rewrote its
   filesystem and rboot its config).
 
+### Restore without the stub (tested 2026-12-07, one run)
+
+The first restore attempt failed only because the filesystem was missing. A plain flash
+image of 1,028,096 bytes, `[0, 0xFB000)`, holding the stock bootloader (flash parameters
+patched), a blank boot-config sector, the stock firmware at `0x8000`, `0xFF` gaps and the
+factory filesystem at `0xBB000`, uploaded as an ordinary ESPHome OTA (gzipped to 522,079
+bytes), also restores stock: eboot copies it, loads the blank sector at `0x1000`, hangs,
+the watchdog resets after 8 s and rboot starts stock. The flash afterwards equals the
+stub-based restore (firmware identical, filesystem identical apart from one byte of
+stock's own runtime config). So the stub is not required for the restore.
+
+What the stub adds: a SHA-256 check, a staged copy that survives the install, read-back
+of every sector, and no dependence on eboot's in-place inflate. That inflate is the
+weak point of the plain image: the gzipped upload is staged just below `0xFB000` and the
+last sectors of the output are written over the end of it. It worked here, so eboot must
+read ahead, but the margin has not been measured (I did not read eboot's source for it),
+and a larger gzip size could break it. Not yet tried: a second run, other app sizes.
+
 ### Hardware watchdog
 
 - Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with

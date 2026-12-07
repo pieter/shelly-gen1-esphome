@@ -23,6 +23,8 @@ untested. Design, measurements and open questions: [DESIGN.md](DESIGN.md).
   ESPHome's own OTA staging area destroys stock's filesystem, so a plain firmware
   restore does not boot; this one rewrites it. Stock comes back in its first-run state
   (Wi-Fi setup access point), so the Wi-Fi settings are not kept.
+  A plain flash image without the stub (same parts, contiguous) also restored stock in
+  one test, see DESIGN.md; the stub variant is the verified-safe one.
   Limit: the gzipped image (about 516 KiB) has to fit beside the running ESPHome app in
   the 1 MB map, so apps above roughly 490 KB need a smaller firmware first.
 
