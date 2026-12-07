@@ -394,10 +394,18 @@ with HTTP allowed could. Not verified against Cloudflare itself.
 | Cloudflare Pages / Workers default domains | 301 to HTTPS | not usable |
 | Netlify, Vercel, Firebase Hosting, Neocities, GitLab Pages | 301/308/302 to HTTPS | not usable |
 | jsDelivr, unpkg, statically.io | 301 to HTTPS | not usable |
-| GitHub Pages (`github.io`) | **not for a fresh repo**: a new site answers 301 to HTTPS (`https_enforced: true` from the start) and the API refuses to turn it off (`The certificate does not exist yet`, still after 10 minutes, although HTTPS works through the shared certificate). An old pre-2016 site did answer 200 over HTTP. A custom domain probably allows it (the setting is documented as optional there); not tried, needs a domain | tried 2026-12-07 with a throwaway repo |
+| GitHub Pages (`github.io`) | **not for a fresh repo**: a new site answers 301 to HTTPS (`https_enforced: true` from the start) and the API refuses to turn it off (`The certificate does not exist yet`, still after 10 minutes, although HTTPS works through the shared certificate). An old pre-2016 site did answer 200 over HTTP. A custom domain works (see below) | tried 2026-12-07 with a throwaway repo |
 | Surge.sh | served: existing sites answer 200 over HTTP, with `Content-Length`, 206 for ranges | free, no card; small operator |
 | Google Cloud Storage (`http://storage.googleapis.com/<bucket>/<file>`) | served, `Content-Length`, 206 for ranges | free tier is enough, but needs a billing account |
 | SourceForge file releases | 302 to an `http://` mirror | long redirect URL, mirrors vary; untried with a Shelly |
+
+End-to-end over the real Internet (2026-12-07): a SHSW-25 on the rig was told
+`http://<ip>/ota?url=http://shelly.frim.nl/switch25.zip`; it fetched the 385,892-byte generic bootstrap
+package from GitHub Pages over plain HTTP, the stub verified and installed it, and ESPHome came up in its
+Wi-Fi setup mode (`Shelly Setup` access point, captive portal). The published package was checked against
+the ESPHome secrets file beforehand (none of the values in it). Static hosting means one URL per model; the
+Shelly's `/shelly` reply cannot be read from a web page (no CORS headers), so the landing page has to ask
+for the model.
 
 ### Bootstrap firmware and adoption
 
