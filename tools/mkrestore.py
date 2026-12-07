@@ -33,9 +33,24 @@ SIZES = {"512KB": 0x00, "256KB": 0x10, "1MB": 0x20, "2MB": 0x30, "4MB": 0x40}
 FREQS = {"40m": 0x0, "26m": 0x1, "20m": 0x2, "80m": 0xF}
 
 
+def report_size(a, image: bytes, payload: bytes) -> None:
+    # ESPHome's updater stages the gzipped upload in the free flash below 1 MB (0xFB000), so the running
+    # app plus the upload must fit there. The app is the firmware given as --esphome-firmware.
+    fw_app = open(a.esphome_firmware, "rb").read()
+    gz = (len(gzip.compress(image, 9)) + SECTOR - 1) // SECTOR * SECTOR
+    free = 0xFB000 - (len(fw_app) + SECTOR - 1) // SECTOR * SECTOR
+    print(f"upload: about {gz // 1024} KiB gzipped; free space beside the running {len(fw_app) // 1024} KiB ESPHome app: {free // 1024} KiB")
+    if gz > free:
+        print("WARNING: too big for ESPHome's updater next to that app. Upload a smaller ESPHome firmware first "
+              "(Wi-Fi + OTA only is about 300 KB), then build this image from that firmware.", file=sys.stderr)
+    print(f"{a.output}: {len(image)} bytes (payload {len(payload)}; stage at {a.stage:#x})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--official", required=True, help="Shelly's official package for this model (zip)")
+    ap.add_argument("--official", help="Shelly's official package for this model (zip)")
+    ap.add_argument("--from-image", help="alternative to --official: restore the first 1 MB of a full flash image you made yourself "
+                    "(bootloader, boot config, slot 0 firmware and filesystem exactly as in the backup; private use, it contains Shelly's firmware)")
     ap.add_argument("--esphome-firmware", required=True, help="an ESPHome ESP8266 firmware.bin (for its eboot)")
     ap.add_argument("--stub", required=True, help="stub binary (build/stub.bin)")
     ap.add_argument("--flash-params", default="dio,2MB,40m", help="mode,size,frequency for the bootloader header")
@@ -43,6 +58,25 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="stub verifies and reports but writes nothing")
     ap.add_argument("-o", "--output", required=True)
     a = ap.parse_args()
+
+    if bool(a.official) == bool(a.from_image):
+        sys.exit("give exactly one of --official and --from-image")
+    if a.from_image:
+        # A backup of the unit itself: bootloader and boot config sectors, then slot 0 and its filesystem as they were.
+        img = open(a.from_image, "rb").read()
+        if len(img) < 0xFB000:
+            sys.exit("--from-image must be a full flash image (at least 1 MB)")
+        segments = [(0, img[:2 * SECTOR]), (0x8000, img[0x8000:0xFB000])]
+        boot = img[:SECTOR]
+        eboot = open(a.esphome_firmware, "rb").read()[:SECTOR]
+        if eboot[0] != 0xE9 or open(a.esphome_firmware, "rb").read()[SECTOR:SECTOR + 1] != b"\xe9":
+            sys.exit("--esphome-firmware does not look like an ESPHome ESP8266 firmware.bin (eboot + app)")
+        payload = mkslot.segmented_payload(a.stage, segments)
+        flags = mkslot.FLAG_SEGMENTED | (mkslot.FLAG_DRY_RUN if a.dry_run else 0)
+        image = eboot + mkslot.build(open(a.stub, "rb").read(), payload, flags)
+        open(a.output, "wb").write(image)
+        report_size(a, image, payload)
+        return
 
     z = zipfile.ZipFile(a.official)
     mf_name = next(n for n in z.namelist() if n.endswith("manifest.json"))
@@ -94,16 +128,7 @@ def main() -> None:
     image = eboot + mkslot.build(open(a.stub, "rb").read(), payload, flags)
     open(a.output, "wb").write(image)
 
-    # ESPHome's updater stages the gzipped upload in the free flash below 1 MB (0xFB000), so
-    # the running app plus the upload must fit there. The app is the firmware given above.
-    fw_app = open(a.esphome_firmware, "rb").read()
-    gz = (len(gzip.compress(image, 9)) + SECTOR - 1) // SECTOR * SECTOR
-    free = 0xFB000 - (len(fw_app) + SECTOR - 1) // SECTOR * SECTOR
-    print(f"upload: about {gz // 1024} KiB gzipped; free space beside the running {len(fw_app) // 1024} KiB ESPHome app: {free // 1024} KiB")
-    if gz > free:
-        print("WARNING: too big for ESPHome's updater next to that app. Upload a smaller ESPHome firmware first "
-              "(Wi-Fi + OTA only is about 300 KB), then build this image from that firmware.", file=sys.stderr)
-    print(f"{a.output}: {len(image)} bytes (payload {len(payload)}: boot {len(boot)}, fw {len(fw)}, fs {len(fs)}; stage at {a.stage:#x})")
+    report_size(a, image, payload)
 
 
 if __name__ == "__main__":

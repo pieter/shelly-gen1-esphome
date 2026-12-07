@@ -10,6 +10,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 image=${1:?usage: restore_test.sh <restore-image.bin> <name> [seconds]}; name=${2:?}; secs=${3:-150}
 TTY=${TTY:-/dev/ttyUSB1}; SHELLY=${SHELLY_IP:-192.168.0.76}
 [ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 belongs to another device on the author's server" >&2; exit 1; }
+"$(dirname "$0")/rig_guard.sh" || exit 1
 img=$(docker inspect esphome --format '{{.Config.Image}}'); gid=$(getent group dialout | cut -d: -f3)
 docker rm -f stub-capture >/dev/null 2>&1 || true
 

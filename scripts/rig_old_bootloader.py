@@ -40,6 +40,7 @@ img[0x1FC000:0x1FC000 + 128] = z.read(pre + parts["sys_params"]["src"])
 image = subprocess.check_output(["docker", "inspect", "esphome", "--format", "{{.Config.Image}}"], text=True).strip()
 gid = subprocess.check_output(["getent", "group", "dialout"], text=True).split(":")[2]
 subprocess.run(["docker", "rm", "-f", "stub-capture"], capture_output=True)
+if subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig_guard.sh")]).returncode: sys.exit(1)
 with tempfile.TemporaryDirectory() as tmp:
     os.chmod(tmp, 0o755); open(f"{tmp}/i.bin", "wb").write(img); os.chmod(f"{tmp}/i.bin", 0o644)
     def esptool(*args, check=True):

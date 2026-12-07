@@ -43,6 +43,7 @@ put(parts["fs"]["addr"], z.read(prefix + parts["fs"]["src"]) if a.own_fs else go
 if "sys_params" in parts:
     put(parts["sys_params"]["addr"], z.read(prefix + parts["sys_params"]["src"]))
 
+if subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig_guard.sh")]).returncode: sys.exit(1)
 with tempfile.TemporaryDirectory() as tmp:
     os.chmod(tmp, 0o755)
     path = os.path.join(tmp, "image.bin")
