@@ -83,11 +83,11 @@ headers (`spi_flash.h` etc.). No new downloads needed.
 ### Rehearsal rig
 
 A spare D1 mini (ESP8266EX, 26 MHz crystal, 4 MB flash, CH340 on the server's
-`ttyUSB1`) running Shelly's official SHSW-25 v1.14.0 factory layout, written
+by-path, not by `ttyUSBn`) running Shelly's official SHSW-25 v1.14.0 factory layout, written
 with `esptool` (`erase-flash`, then the parts above, DIO / 40 MHz / 2 MB). It
 boots the stock firmware (rBoot v1.2.1-cesanta1, Mongoose OS 2.20.0, SDK
 3.0.6), joins Wi-Fi and answers as `SHSW-25`. Files: `~/rehearsal/shelly25-stock/`.
-Never touch `ttyUSB0` on the author's server, it belongs to another device.
+The bench is found by its physical USB port (`scripts/rig_port.sh`), never by `ttyUSBn` (the numbers swap after a restart); the Zigbee coordinator's port is refused, and every destructive script also checks the chip's MAC.
 
 ## Design (as built)
 

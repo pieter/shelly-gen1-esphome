@@ -4,7 +4,7 @@ For each trial: read the boot config, serve the variant package while recording 
 Official-package repacks flip the running slot (one install = the other slot), used to reach both states. Bench only.
 """
 import json, os, struct, subprocess, sys, time, urllib.request
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); IP = "192.168.0.76"; TTY = "/dev/ttyUSB1"
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); IP = "192.168.0.76"; TTY = __import__("subprocess").run([__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "rig_port.sh")], capture_output=True, text=True).stdout.strip() or __import__("sys").exit("no bench serial port (see rig_port.sh)")
 img = subprocess.check_output(["docker", "inspect", "esphome", "--format", "{{.Config.Image}}"], text=True).strip()
 gid = subprocess.check_output(["getent", "group", "dialout"], text=True).split(":")[2]
 if subprocess.run([f"{HERE}/scripts/rig_guard.sh"], stderr=subprocess.DEVNULL).returncode: sys.exit("not the bench board")

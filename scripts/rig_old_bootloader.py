@@ -8,8 +8,7 @@ Plain rBoot config (raburton/rboot v1.2.1): magic 0xE1, version, mode, current_r
 import argparse, os, struct, subprocess, sys, tempfile, zipfile
 
 HOME = os.path.expanduser("~"); HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TTY = os.environ.get("TTY", "/dev/ttyUSB1")
-if TTY == "/dev/ttyUSB0": sys.exit("refusing: ttyUSB0 belongs to another device on the author's server")
+TTY = __import__("subprocess").run([__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "rig_port.sh")], capture_output=True, text=True).stdout.strip() or __import__("sys").exit("no bench serial port (see rig_port.sh)")
 ap = argparse.ArgumentParser()
 ap.add_argument("--current", type=int, default=1)
 ap.add_argument("--slot-image", default=f"{HERE}/build/slot-bootstrap.bin")

@@ -5,8 +5,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 zip=${1:?usage: ota_test.sh <package.zip> <name> [seconds]}; name=${2:?}; secs=${3:-120}
-SHELLY=${SHELLY_IP:-192.168.0.76}; HOST=${HOST_IP:-192.168.0.50}; PORT=${PORT:-8099}; TTY=${TTY:-/dev/ttyUSB1}
-[ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 belongs to another device on the author's server" >&2; exit 1; }
+SHELLY=${SHELLY_IP:-192.168.0.76}; HOST=${HOST_IP:-192.168.0.50}; PORT=${PORT:-8099}; TTY=$("$(dirname "$0")/rig_port.sh") || exit 1
 img=$(docker inspect esphome --format '{{.Config.Image}}'); gid=$(getent group dialout | cut -d: -f3)
 serve="$here/build/serve-$name"; mkdir -p "$here/logs" "$serve"; rm -f "$serve"/*; cp "$zip" "$serve/pkg.zip"
 rm -f "$here/logs/$name".log* "$here/logs/$name-http.log"

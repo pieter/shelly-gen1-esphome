@@ -11,7 +11,7 @@ Rehearsal-rig only; the golden image contains the Wi-Fi password.
 import argparse, json, os, subprocess, sys, tempfile, time, urllib.request, zipfile
 
 HOME = os.path.expanduser("~")
-TTY = os.environ.get("TTY", "/dev/ttyUSB1")
+TTY = __import__("subprocess").run([__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "rig_port.sh")], capture_output=True, text=True).stdout.strip() or __import__("sys").exit("no bench serial port (see rig_port.sh)")
 SHELLY = os.environ.get("SHELLY_IP", "192.168.0.76")
 GOLDEN = f"{HOME}/rehearsal/golden/rig-stock-clean-2MiB.bin"
 
@@ -20,8 +20,6 @@ ap.add_argument("model")
 ap.add_argument("--zip")
 ap.add_argument("--own-fs", action="store_true", help="use the package's own filesystem (no Wi-Fi settings: stock starts its setup access point)")
 a = ap.parse_args()
-if TTY == "/dev/ttyUSB0":
-    sys.exit("refusing: ttyUSB0 belongs to another device on the author's server")
 
 z = zipfile.ZipFile(a.zip or f"{HOME}/rehearsal/official/{a.model}.zip")
 mf = next(n for n in z.namelist() if n.endswith("manifest.json"))

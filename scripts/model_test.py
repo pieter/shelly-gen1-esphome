@@ -10,12 +10,10 @@ Appends a line to logs/compat.tsv.
 import argparse, http.server, json, os, socket, subprocess, sys, threading, time, urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TTY = os.environ.get("TTY", "/dev/ttyUSB1")
+TTY = __import__("subprocess").run([__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "rig_port.sh")], capture_output=True, text=True).stdout.strip() or __import__("sys").exit("no bench serial port (see rig_port.sh)")
 SHELLY = os.environ.get("SHELLY_IP", "192.168.0.76")
 HOST = os.environ.get("HOST_IP", "192.168.0.50")
 PORT = int(os.environ.get("PORT", "8099"))
-if TTY == "/dev/ttyUSB0":
-    sys.exit("refusing: ttyUSB0 belongs to another device on the author's server")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("model")
