@@ -1,0 +1,30 @@
+# Generic first-boot ESPHome firmware for a converted Shelly Gen1. It has no Wi-Fi settings:
+# it opens an access point with a captive portal where the owner enters them. Once it is
+# on the network, ESPHome's dashboard shows it as "discovered" and offers to adopt it
+# (dashboard_import), which fetches the full configuration for the model and installs it.
+esphome:
+  name: shelly
+  friendly_name: Shelly
+  name_add_mac_suffix: true
+  project:
+    name: shelly-gen1-esphome.bootstrap
+    version: "1.0"
+
+esp8266:
+  board: esp01_1m
+
+logger:
+
+wifi:
+  ap:
+    ssid: "Shelly Setup"
+
+captive_portal:
+
+api:
+
+ota:
+  - platform: esphome
+
+dashboard_import:
+  package_import_url: github://example/shelly-gen1-esphome/models/generic.yaml@main

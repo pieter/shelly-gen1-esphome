@@ -14,6 +14,15 @@ struct rboot_config {
 
 static const u8 BLOB_MAGIC[8] = {'S', 'H', 'F', 'E', 'B', 'L', 'O', 'B'};
 
+/* A boot config that makes sense: right magic and sane slot addresses. */
+static int cfg_valid(const struct rboot_config *c) {
+  if (c->magic != 0xE1 || c->count < 2 || c->count > MAX_ROMS || c->current_rom >= c->count) return 0;
+  for (u32 i = 0; i < c->count; i++) {
+    if (c->roms[i] % SECTOR || c->roms[i] < 2 * SECTOR || c->roms[i] >= 0x400000u) return 0;
+  }
+  return 1;
+}
+
 static u32 round_up(u32 x) { return (x + SECTOR - 1) & ~(SECTOR - 1); }
 
 /* SHA-256 of len bytes of flash at addr (addr 4-byte aligned), using buf as scratch. */
@@ -124,8 +133,16 @@ static stub_result put_sector(const flash_ops *f, u32 sector, const u8 *data, u8
 stub_result stub_run(const flash_ops *f, u8 *buf_a, u8 *buf_b) {
   struct rboot_config *cfg = (struct rboot_config *)buf_a; /* buf_a holds the config until the install starts */
 
-  if (f->read(f->ctx, CFG_ADDR, buf_a, SECTOR)) return STUB_ERR_FLASH;
-  int standalone = !(cfg->magic == 0xE1 && cfg->count >= 2 && cfg->count <= MAX_ROMS && cfg->current_rom < cfg->count);
+  /* The boot config is at 0x1000 on most models and at 0x7000 on the others: take the one that is valid. */
+  static const u32 cfg_addrs[2] = {CFG_ADDR_A, CFG_ADDR_B};
+  int standalone = 1;
+  for (int i = 0; i < 2 && standalone; i++) {
+    if (f->read(f->ctx, cfg_addrs[i], buf_a, SECTOR)) return STUB_ERR_FLASH;
+    if (cfg_valid(cfg)) {
+      standalone = 0;
+      f->log(f->ctx, "boot config found at", cfg_addrs[i], 0);
+    }
+  }
   u32 cur = 0, base;
   if (standalone) {
     /* No rboot config: eboot loaded us from flash 0x1000 (restore path), or the config is broken. */

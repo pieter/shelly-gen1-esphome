@@ -1,0 +1,582 @@
+{
+ "SH2LED-1": {
+  "app": "led1",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111911/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHAIR-1": {
+  "app": "air",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113804/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHBDUO-1": {
+  "app": "bulbduo",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111821/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHBLB-1": {
+  "app": "bulb",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111639/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHBTN-1": {
+  "app": "wifi-button",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112952/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHBTN-2": {
+  "app": "wifi-button2",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113105/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHCB-1": {
+  "app": "color-bulb",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111548/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHCL-255": {
+  "app": "color",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111457/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHDIMW-1": {
+  "app": "dimmerw1",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114058/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHDM-1": {
+  "app": "dimmer",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113908/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHDM-2": {
+  "app": "dimmer-l51",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114008/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHDW-1": {
+  "app": "doorwindow-sensor",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112737/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHDW-2": {
+  "app": "doorwindow-sensor2",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112843/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHEM": {
+  "app": "shellyem",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114150/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHEM-3": {
+  "app": "shellyem3",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114244/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHGS-1": {
+  "app": "gas-sensor",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114427/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHHT-1": {
+  "app": "ht-sensor",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112531/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHIX3-1": {
+  "app": "ix3",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114336/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHMOS-01": {
+  "chip": "efr32",
+  "reason": "Silicon Labs Gecko image, not an ESP",
+  "supported": false
+ },
+ "SHMOS-02": {
+  "chip": "efr32",
+  "reason": "Silicon Labs Gecko image, not an ESP",
+  "supported": false
+ },
+ "SHPLG-1": {
+  "app": "shelly-plug",
+  "chip": "cc3200",
+  "reason": "cc3200: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHPLG-AU1": {
+  "app": "shelly-plug-au1",
+  "chip": "esp32",
+  "reason": "esp32: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHPLG-IT1": {
+  "app": "shelly-plug-it",
+  "chip": "esp32",
+  "reason": "esp32: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHPLG-S": {
+  "app": "shelly-plug-s",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113421/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHPLG-U1": {
+  "app": "shelly-plug-u1",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113516/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHPLG-UK1": {
+  "app": "shelly-plug-uk1",
+  "chip": "esp32",
+  "reason": "esp32: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHPLG2-1": {
+  "app": "shelly-plug2",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   32768,
+   3145728
+  ],
+  "fs_size": 262144,
+  "fw": [
+   1048576,
+   2097152
+  ],
+  "note": "non-standard flash layout (4 MB)",
+  "stock_build": "20230913-113610/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHRGBW2": {
+  "app": "rgbw2",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113156/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHRGBWW-01": {
+  "app": "rgbww",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111408/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSEN-1": {
+  "app": "smart-sensor",
+  "chip": "cc3200",
+  "reason": "cc3200: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHSM-01": {
+  "app": "smoke-sensor",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112333/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSPOT-1": {
+  "app": "spot",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20201124-091104/v1.9.0@57ac4ad8",
+  "supported": true
+ },
+ "SHSW-1": {
+  "app": "switch1",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112003/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSW-21": {
+  "app": "switch",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112145/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSW-25": {
+  "app": "switch25",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112234/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSW-44": {
+  "app": "dinrelay4",
+  "chip": "cc3200",
+  "reason": "cc3200: not an ESP8266 / rboot device",
+  "supported": false
+ },
+ "SHSW-L": {
+  "app": "switch1l",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112054/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHSW-PM": {
+  "app": "switch1pm",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-113709/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHTRV-01": {
+  "chip": "efr32",
+  "reason": "Silicon Labs Gecko image, not an ESP",
+  "supported": false
+ },
+ "SHUNI-1": {
+  "app": "uni",
+  "boot_cfg": 4096,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-114521/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHVIN-1": {
+  "app": "bulb6w",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-111730/v1.14.0-gcb84623",
+  "supported": true
+ },
+ "SHWT-1": {
+  "app": "water-sensor",
+  "boot_cfg": 28672,
+  "chip": "esp8266",
+  "fs": [
+   765952,
+   1814528
+  ],
+  "fs_size": 262144,
+  "fw": [
+   32768,
+   1081344
+  ],
+  "stock_build": "20230913-112632/v1.14.0-gcb84623",
+  "supported": true
+ }
+}

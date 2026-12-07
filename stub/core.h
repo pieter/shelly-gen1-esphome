@@ -28,7 +28,8 @@
 #include "sha256.h"
 
 #define SECTOR 4096u
-#define CFG_ADDR 0x1000u     /* rboot config sector */
+#define CFG_ADDR_A 0x1000u   /* rboot config sector: most models */
+#define CFG_ADDR_B 0x7000u   /* ... and Dimmer 2, Plug S, RGBW2, Bulbs, Button and others */
 #define BLOB_OFF 0x4000u
 #define BLOB_HDR 48u
 #define BLOB_VERSION 1u

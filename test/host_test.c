@@ -30,7 +30,7 @@ static u8 *load(const char *dir, const char *name, u32 *len) {
 }
 
 struct rboot_config { u8 magic, version, mode, current_rom, gpio_rom, count, previous_rom, is_first_boot, boot_attempts, fw_updated, pad[2]; u32 roms[4], roms_sizes[4], fs_addresses[4], fs_sizes[4], user_flags; };
-#define CFG ((struct rboot_config *)(flash + CFG_ADDR))
+static u32 cfg_addr = CFG_ADDR_A;
 
 /* Flash as the stock updater leaves it after landing the package in slot `cur`. */
 static void setup(const u8 *slot, u32 slot_len, int cur) {
@@ -41,7 +41,7 @@ static void setup(const u8 *slot, u32 slot_len, int cur) {
   c.is_first_boot = 1; c.fw_updated = 1;
   c.roms[0] = 0x8000; c.roms[1] = 0x108000; c.roms_sizes[0] = c.roms_sizes[1] = 0xB2FF0;
   c.fs_addresses[0] = 0xBB000; c.fs_addresses[1] = 0x1BB000; c.fs_sizes[0] = c.fs_sizes[1] = 0x40000;
-  memcpy(flash + CFG_ADDR, &c, sizeof c);
+  memcpy(flash + cfg_addr, &c, sizeof c);
   memcpy(flash + c.roms[cur], slot, slot_len);
   memset(flash + c.roms[1 - cur], 0x5A, 4096);     /* the other slot holds "old stock" */
   erases = writes = 0;
@@ -97,11 +97,22 @@ static void scenario_dry(const char *dir, int cur) {
 static void scenario_bad_config(const char *dir) {
   u32 sl, pl; u8 *slot = load(dir, "slot_even.bin", &sl), *pay = load(dir, "payload_even.bin", &pl);
   printf("[bad config] blank boot config sector\n");
-  setup(slot, sl, 1); memset(flash + CFG_ADDR, 0xFF, SECTOR);
+  setup(slot, sl, 1); memset(flash + cfg_addr, 0xFF, SECTOR);
   CHECK(stub_run(&OPS, buf_a, buf_b) == STUB_ERR_CONFIG, "result is ERR_CONFIG");
   free(slot); free(pay);
 }
 
+
+static void scenario_cfg7000(const char *dir, int cur) {
+  u32 sl, pl; u8 *slot = load(dir, "slot_even.bin", &sl), *pay = load(dir, "payload_even.bin", &pl);
+  printf("[boot config at 0x7000] landed in slot %d\n", cur);
+  cfg_addr = CFG_ADDR_B; setup(slot, sl, cur);
+  stub_result r = stub_run(&OPS, buf_a, buf_b);
+  cfg_addr = CFG_ADDR_A;
+  CHECK(r == STUB_INSTALLED, "result is INSTALLED");
+  CHECK(memcmp(flash, pay, pl) == 0, "flash [0, N) equals the payload (the config sector at 0x7000 is overwritten too)");
+  free(slot); free(pay);
+}
 
 /* ---- restore path: no rboot config, eboot loaded us from flash 0x1000, segmented payload ---- */
 static void setup_restore(const u8 *img, u32 len) {
@@ -166,6 +177,8 @@ int main(int argc, char **argv) {
   scenario_dry(argv[1], 1);
   scenario_dry(argv[1], 0);
   scenario_bad_config(argv[1]);
+  scenario_cfg7000(argv[1], 1);
+  scenario_cfg7000(argv[1], 0);
   scenario_restore(argv[1]);
   scenario_restore_fail(argv[1], "restore_dry", STUB_DRY_RUN, "dry run");
   scenario_restore_fail(argv[1], "restore_badstage", STUB_ERR_LAYOUT, "staging area overlaps a destination");

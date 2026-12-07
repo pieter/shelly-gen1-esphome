@@ -1,57 +1,102 @@
 #!/usr/bin/env python3
-"""Build a stock-style OTA package: the official package with the firmware part
-replaced by our slot image.
+"""Build a stock-style OTA package that carries our slot image as the `fw` part.
 
-Only the `fw` part changes (file, size, checksums). Bootloader, boot config,
-filesystem, calibration data and the app name stay exactly as Shelly ships them,
-which is what the stock updater expects. The official package is read from a
-local file; this tool never redistributes it.
+Two ways:
+  --model SHSW-25 (or --app switch25)   minimal package, no Shelly files needed. The
+      stock updater accepts a hand-written manifest with the right app name, a `fw` part
+      and a tiny `fs` part (verified on the rehearsal rig, see DESIGN.md).
+  --official SHSW-25.zip                the official package with only the `fw` part replaced
+      (read from a local file; this tool never redistributes it).
 """
 import argparse
 import hashlib
 import json
+import os
 import sys
 import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STAMP = (2026, 12, 7, 0, 0, 0)
+
+
+def minimal(app: str, version: str, image: bytes, fw_addrs=None) -> tuple[str, dict, dict]:
+    fs = b"\xff" * 16
+    manifest = {
+        "name": app,
+        "version": version,
+        "platform": "esp8266",
+        "parts": {
+            "fw": {"src": f"{app}.bin", "size": len(image), "cs_sha1": hashlib.sha1(image).hexdigest()},
+            "fs": {"src": "fs.bin", "size": len(fs), "cs_sha1": hashlib.sha1(fs).hexdigest()},
+        },
+    }
+    if fw_addrs:   # only for a non-standard flash layout (Plug2 needs them; Uni and Bulb Duo reject them)
+        manifest["parts"]["fw"].update(addr=fw_addrs[0], addr1=fw_addrs[1])
+    return f"{app}-{version}/", manifest, {f"{app}.bin": image, "fs.bin": fs}
+
+
+def from_official(path: str, version: str, build_id: str, image: bytes) -> tuple[str, dict, dict]:
+    src = zipfile.ZipFile(path)
+    mf_name = next(n for n in src.namelist() if n.endswith("manifest.json"))
+    manifest = json.loads(src.read(mf_name))
+    app = manifest["name"]
+    fw = manifest["parts"]["fw"]
+    fw["size"] = len(image)
+    fw["cs_sha1"] = hashlib.sha1(image).hexdigest()
+    fw["cs_sha256"] = hashlib.sha256(image).hexdigest()
+    manifest["version"] = version
+    manifest["build_id"] = build_id
+    files = {}
+    for part in manifest["parts"].values():
+        name = part.get("src")
+        if name and name != fw["src"]:
+            files[name] = src.read(mf_name.rsplit("manifest.json", 1)[0] + name)
+    files[fw["src"]] = image
+    return f"{app}-{version}/", manifest, files
+
+
+def write_zip(out: str, prefix: str, manifest: dict, files: dict) -> None:
+    # The updater streams the zip: manifest first, then the files in the order of the manifest's
+    # parts (some models, e.g. Uni and Bulb Duo, reject the other order), stored not compressed.
+    order = [p["src"] for p in manifest["parts"].values() if p.get("src") in files]
+    order += sorted(n for n in files if n not in order)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+        z.writestr(zipfile.ZipInfo(prefix + "manifest.json", STAMP), json.dumps(manifest, indent=2))
+        for name in order:
+            z.writestr(zipfile.ZipInfo(prefix + name, STAMP), files[name])
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--official", required=True, help="Shelly's official package (zip)")
     ap.add_argument("--slot-image", required=True, help="output of mkslot.py")
-    ap.add_argument("--version", default="0.0.1")
-    ap.add_argument("--build-id", default="shelly-gen1-esphome-spike")
+    ap.add_argument("--model", help="Shelly model code, e.g. SHSW-25 (looked up in models.json)")
+    ap.add_argument("--app", help="app name, e.g. switch25 (the User-Agent of a Shelly's updater starts with it)")
+    ap.add_argument("--official", help="official package to take the manifest from (alternative to --model/--app)")
+    ap.add_argument("--version", default="2.0.0", help="must differ from the version the device runs")
+    ap.add_argument("--build-id", default="shelly-gen1-esphome")
     ap.add_argument("-o", "--output", required=True)
     a = ap.parse_args()
 
-    src = zipfile.ZipFile(a.official)
-    mf_name = next(n for n in src.namelist() if n.endswith("manifest.json"))
-    manifest = json.loads(src.read(mf_name))
-    app = manifest["name"]
-    prefix = f"{app}-{a.version}/"
-    fw = manifest["parts"]["fw"]
-    fw_file = fw["src"]
-
     image = open(a.slot_image, "rb").read()
-    fw["size"] = len(image)
-    fw["cs_sha1"] = hashlib.sha1(image).hexdigest()
-    fw["cs_sha256"] = hashlib.sha256(image).hexdigest()
-    manifest["version"] = a.version
-    manifest["build_id"] = a.build_id
-
-    files = {"manifest.json": json.dumps(manifest, indent=2).encode()}
-    for part in manifest["parts"].values():
-        name = part.get("src")
-        if name and name != fw_file:
-            files[name] = src.read(mf_name.rsplit("manifest.json", 1)[0] + name)
-    files[fw_file] = image
-
-    # The updater streams the zip: manifest first, files stored (not compressed),
-    # the same order and method as the official packages.
-    order = ["manifest.json"] + sorted(n for n in files if n != "manifest.json")
-    with zipfile.ZipFile(a.output, "w", zipfile.ZIP_STORED) as out:
-        for name in order:
-            out.writestr(zipfile.ZipInfo(prefix + name, (2026, 12, 6, 0, 0, 0)), files[name])
-    print(f"{a.output}: app {app}, fw part {len(image)} bytes, sha1 {fw['cs_sha1'][:12]}...")
+    if a.official:
+        prefix, manifest, files = from_official(a.official, a.version, a.build_id, image)
+    else:
+        app = a.app
+        fw_addrs = None
+        if a.model:
+            entry = json.load(open(os.path.join(HERE, "models.json"))).get(a.model)
+            if entry and entry.get("supported") and entry["fw"] != [0x8000, 0x108000]:
+                fw_addrs = tuple(entry["fw"])
+        if not app:
+            if not a.model:
+                sys.exit("give --model, --app or --official")
+            entry = json.load(open(os.path.join(HERE, "models.json"))).get(a.model)
+            if not entry or not entry.get("supported"):
+                sys.exit(f"{a.model}: {'unknown model' if not entry else entry['reason']}")
+            app = entry["app"]
+        prefix, manifest, files = minimal(app, a.version, image, fw_addrs)
+    write_zip(a.output, prefix, manifest, files)
+    print(f"{a.output}: app {manifest['name']}, version {manifest['version']}, fw part {len(image)} bytes")
 
 
 if __name__ == "__main__":

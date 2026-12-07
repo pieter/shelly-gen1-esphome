@@ -1,70 +1,66 @@
 #!/usr/bin/env python3
-"""Find the smallest manifest the stock updater accepts, by greedy elimination.
+"""Find the smallest manifest the stock updater of a model accepts, by greedy elimination.
 
-Starts from a hand-written manifest (fw + fs parts, blank filesystem) and tries to
-drop one group of fields at a time. A rejected package leaves the board untouched; an
-accepted one converts it, so the board is put back to golden (scripts/rig_restore.sh)
-before the next try. Rehearsal-rig only. Needs build/stub.bin and the official zip
-(only to copy the field values of the starting point).
+Starts from the official manifest's fields (fw + fs parts, blank 16-byte filesystem) and
+tries to drop one group of fields at a time. A rejected package leaves the board untouched;
+an accepted one converts it, so the board is laid out again (rig_flash_model.py) before the
+next try. Rehearsal-rig only. Usage: manifest_probe.py MODEL [--zip package.zip]
 """
-import copy, hashlib, json, os, subprocess, sys, zipfile
+import argparse, hashlib, json, os, subprocess, sys, zipfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OFFICIAL = os.path.expanduser("~/rehearsal/shelly25-stock/SHSW-25.zip")
-IMAGE = open(f"{HERE}/build/real-slot6.bin", "rb").read()      # stub + ESPHome bootstrap
-z = zipfile.ZipFile(OFFICIAL)
-official = json.loads(z.read("switch25-1.0/manifest.json"))
+ap = argparse.ArgumentParser()
+ap.add_argument("model")
+ap.add_argument("--zip")
+a = ap.parse_args()
+zpath = a.zip or os.path.expanduser(f"~/rehearsal/official/{a.model}.zip")
+z = zipfile.ZipFile(zpath)
+official = json.loads(z.read(next(n for n in z.namelist() if n.endswith("manifest.json"))))
+APP = official["name"]
+IMAGE = open(f"{HERE}/build/slot-bootstrap.bin", "rb").read()
 counter = [100]
-
 
 def sha(d, algo): return getattr(hashlib, algo)(d).hexdigest()
 
-
 def build(spec, fs_size):
-    """spec: the optional fields that are present. Returns (zip path, manifest)."""
     fs_data = b"\xff" * fs_size
-    fw = {"src": "switch25.bin", "size": len(IMAGE)}
-    fs = {"src": "fs.bin", "size": len(fs_data)}
-    if "fw_sha1" in spec: fw["cs_sha1"] = sha(IMAGE, "sha1")
-    if "fs_sha1" in spec: fs["cs_sha1"] = sha(fs_data, "sha1")
+    fw = {"src": f"{APP}.bin", "size": len(IMAGE), "cs_sha1": sha(IMAGE, "sha1")}
+    fs = {"src": "fs.bin", "size": len(fs_data), "cs_sha1": sha(fs_data, "sha1")}
+    if "sha256" in spec: fw["cs_sha256"] = sha(IMAGE, "sha256"); fs["cs_sha256"] = sha(fs_data, "sha256")
+    if "fw_addr" in spec: fw.update({k: official["parts"]["fw"][k] for k in ("addr", "addr1") if k in official["parts"]["fw"]})
+    if "fs_addr" in spec: fs.update({k: official["parts"]["fs"][k] for k in ("addr", "addr1") if k in official["parts"]["fs"]})
+    if "fs_type" in spec: fs.update(type="fs", fs_size=official["parts"]["fs"]["fs_size"])
     counter[0] += 1
-    man = {"name": "switch25", "version": f"3.{counter[0]}.0", "parts": {"fw": fw, "fs": fs}}
+    man = {"name": APP, "version": f"3.{counter[0]}.0", "parts": {"fw": fw, "fs": fs}}
     if "platform" in spec: man["platform"] = "esp8266"
     if "build_id" in spec: man["build_id"] = "probe"
     if "build_timestamp" in spec: man["build_timestamp"] = official["build_timestamp"]
-    path = f"{HERE}/build/probe-{counter[0]}.zip"
-    prefix = f"switch25-{man['version']}/"
+    path = f"{HERE}/build/probe-{a.model}-{counter[0]}.zip"
+    prefix = f"{APP}-{man['version']}/"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as o:
         o.writestr(zipfile.ZipInfo(prefix + "manifest.json", (2026, 12, 7, 0, 0, 0)), json.dumps(man, indent=2))
-        o.writestr(zipfile.ZipInfo(prefix + "switch25.bin", (2026, 12, 7, 0, 0, 0)), IMAGE)
+        o.writestr(zipfile.ZipInfo(prefix + fw["src"], (2026, 12, 7, 0, 0, 0)), IMAGE)
         o.writestr(zipfile.ZipInfo(prefix + "fs.bin", (2026, 12, 7, 0, 0, 0)), fs_data)
     return path, man
-
 
 def accepted(path, tag):
     subprocess.run([f"{HERE}/scripts/ota_test.sh", path, tag, "40"], capture_output=True, text=True)
     return "[stub] result: installed" in open(f"{HERE}/logs/{tag}.log", errors="replace").read()
 
+def relayout():
+    subprocess.run([sys.executable, f"{HERE}/scripts/rig_flash_model.py", a.model], capture_output=True, text=True, check=True)
 
-def restore():
-    subprocess.run([f"{HERE}/scripts/rig_restore.sh"], capture_output=True, text=True, check=True)
-
-
-groups = ["platform", "build_id", "build_timestamp", "fw_sha1", "fs_sha1"]
+groups = ["build_id", "build_timestamp", "sha256", "fs_type", "fw_addr", "fs_addr", "platform"]
 spec = set(groups)
-fs_size = 4096
-results = []
-trials = [(g, None) for g in groups] + [("fs_size", n) for n in (256, 16, 0)]
-for g, n in trials:
-    trial, trial_fs = set(spec), fs_size
-    if n is not None: trial_fs = n
-    else: trial.discard(g)
-    path, man = build(trial, trial_fs)
-    ok = accepted(path, f"probe{counter[0]}")
-    label = g if n is None else f"{g}={n}"
-    print(f"drop/try {label:18s} -> {'accepted' if ok else 'rejected'}", flush=True)
+fs_size = 16
+relayout()
+for g in groups:
+    trial = set(spec); trial.discard(g)
+    path, man = build(trial, fs_size)
+    ok = accepted(path, f"probe-{a.model}-{counter[0]}")
+    print(f"drop {g:16s} -> {'accepted' if ok else 'rejected'}", flush=True)
     if ok:
-        spec, fs_size = trial, trial_fs
-        restore()
-final, man = build(spec, fs_size)
-print("\nminimal accepted manifest:\n" + json.dumps(man, indent=2))
+        spec = trial
+        relayout()
+path, man = build(spec, fs_size)
+print("\nminimal accepted manifest for", a.model, ":\n" + json.dumps(man, indent=2))
