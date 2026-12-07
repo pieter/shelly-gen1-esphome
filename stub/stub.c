@@ -53,10 +53,14 @@ __asm__(
     "  call0 stub_main\n"
     "1: j 1b\n");
 
+/* A fixed string, not __DATE__/__TIME__: the same sources must build to the same bytes, so anyone can
+   rebuild the stub and compare it with the published one. Bump it when the stub's behaviour changes. */
+#define STUB_VERSION "1.0"
+
 void stub_main(void) {
   /* After the stock updater's reset the APB clock is 80 MHz (measured on the rig). */
   uart_div_modify(0, 80000000u / 115200u);
-  ets_printf("\r\n[stub] Shelly -> ESPHome stub, built " __DATE__ " " __TIME__ "\r\n");
+  ets_printf("\r\n[stub] Shelly -> ESPHome stub " STUB_VERSION "\r\n");
   ets_printf("[stub] watchdog registers: ctl 0x%x reg1 0x%x op 0x%x op_nd 0x%x\r\n", WDT_CTL, WDT_REG1, WDT_OP, WDT_OP_ND);
 
   static const flash_ops ops = {rom_read, rom_erase, rom_write, rom_log, 0};

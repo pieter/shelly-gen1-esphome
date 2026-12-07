@@ -17,6 +17,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STAMP = (2026, 12, 7, 0, 0, 0)
+VERSION = "2.0.0"   # any string other than the one the device runs; official packages all say 1.0
 
 
 def minimal(app: str, version: str, image: bytes, fw_addrs=(0x8000, 0x108000), fs_addrs=(0xBB000, 0x1BB000)) -> tuple[str, dict, dict]:

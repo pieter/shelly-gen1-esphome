@@ -16,7 +16,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import mkpackage, mkslot, patch_import_url, verify_package  # noqa: E402
 
-VERSION = "2.0.0"   # any string other than the one the device runs; official packages all say 1.0
+VERSION = mkpackage.VERSION
 
 
 def main() -> None:
@@ -67,6 +67,7 @@ def main() -> None:
     with open(os.path.join(a.output, "SHA256SUMS"), "w") as f:
         for model, p in sorted(packages.items()):
             f.write(f"{p['sha256']}  {p['file']}\n")
+    open(os.path.join(a.output, "stub.bin"), "wb").write(stub)   # for `shelly-esphome` (the stub_sha256 above is its checksum)
     template = open(os.path.join(ROOT, "site", "index.html")).read()
     open(os.path.join(a.output, "index.html"), "w").write(
         template.replace("/*PACKAGES_JSON*/null", json.dumps(site, sort_keys=True)).replace("__DOMAIN__", a.domain).replace("__REPO__", a.repo))

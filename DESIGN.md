@@ -571,6 +571,33 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
 - Larger ESPHome payloads: forward limit is 733,168 bytes of slot image minus the
   stub; the staging copy must fit in the other slot.
 
+## The `shelly-esphome` command (2026-12-07)
+
+`shelly_gen1_esphome/` (`pyproject.toml`, standard library only) builds the package from any ESPHome ESP8266
+`firmware.bin` or compiled YAML and can serve it to a Shelly and trigger the stock updater. Inputs: `--bin` or `--yaml`;
+stub: published (`https://shelly.frim.nl/stub.bin`, checked against `stub_sha256` in `packages.json`), `--stub FILE`
+or `--build-stub` (the ESP8266 compiler and esptool that ESPHome keeps in its cache; same flags as `scripts/build_stub.sh`);
+output: `--zip`, `--flash IP`, or both. The model comes from `--model` or from `/shelly` on the device, and `--model` must
+match the device. Outcomes of `--flash`: ESPHome answers on port 6053 (exit 0); the device took the package and left the
+network without ESPHome appearing (3, normal for a firmware without Wi-Fi settings); it never fetched the package (4);
+it still answers as stock 90 s after the download (5).
+
+Tested on the bench (D1 mini laid out as the model, stock 1.14.0):
+- In the ESPHome container, one command: `--yaml` (a user config including `models/SHSW-25.yaml` from GitHub, 396 KB
+  firmware) with `--build-stub` and `--flash`: compiled, built the stub, converted the board; the device then ran that
+  config under its own name with all ten entities. No bootstrap, captive portal or adoption step was involved.
+- On the host, without the container: `--bin` of that firmware with `--flash` and the model read from the device, for
+  SHSW-25, SHSW-1, SHPLG-S (boot config at `0x7000`) and SHPLG2-1 (4 MB layout): all converted. A wrong `--model` is refused.
+- The wheel (built with `uv build`) contains the tools and stub sources; `uvx --from <wheel>` ran from another directory and
+  wrote a package that `verify_package.py` accepts. Unit tests (fake Shelly, 16 cases) pass on the host and in the container.
+- Not tested: a real Shelly through this command (the web flow was, see above), a Shelly with a login set (`--auth` is
+  covered only against the fake), and the 17 models without a bench.
+
+The stub banner used to print `__DATE__ __TIME__`, which made every build differ in six bytes. It now prints a fixed
+version string; three builds (one a minute later) are byte-identical, and `stubbuild.py` produces the same bytes as the
+script. This changes the stub's bytes but not its code; the layouts above were rerun with it, the other five bench models
+were not.
+
 ## Publishing notes (not decided)
 
 - Licence: ESPHome's C++ is GPLv3 and its Python is MIT, so GPL-3.0-or-later for

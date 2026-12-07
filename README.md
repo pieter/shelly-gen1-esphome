@@ -6,6 +6,9 @@ No cable, no cloud account, no Mongoose OS in the middle. Going back to stock is
 **To convert a device, open <http://shelly.frim.nl>**, pick the model, enter the Shelly's IP address and follow the page.
 (The page is also served over HTTPS; the package download has to be plain HTTP, because the stock updater cannot do HTTPS.)
 
+Want your own firmware, a command line, or to build every byte yourself? See
+[Use your own firmware](#use-your-own-firmware-command-line).
+
 > **Early release.** Converting replaces the firmware. Read [Going back](#going-back-to-the-stock-firmware) first, keep the
 > device powered during the update, and note that it has not been installed in a wall yet.
 > Not affiliated with Shelly or Allterco.
@@ -35,6 +38,75 @@ Dimmer 2 and EM cannot run on a bare bench board. Measurements, limits and open 
 The packages contain no Shelly firmware: the stock updater only needs a manifest with the model's app name, an `fw` part
 and a tiny `fs` part (DESIGN.md has exactly what it accepts per model).
 
+## Use your own firmware (command line)
+
+`shelly-esphome` builds the same one-update package from **your** ESPHome firmware and can send it to a Shelly over the
+air. Python standard library only, so it also runs with the plain `python3` inside the ESPHome container.
+
+```sh
+# nothing to install with uv
+uvx --from git+https://github.com/pieter/shelly-gen1-esphome shelly-esphome --help
+
+# a firmware you compiled, to a zip (nothing is sent anywhere)
+shelly-esphome --bin .esphome/build/kitchen/.pioenvs/kitchen/firmware.bin --model SHSW-25 --zip shelly25.zip
+
+# compile a YAML and update the Shelly at 192.168.1.50 over the air (its model is read from the device)
+shelly-esphome --yaml kitchen.yaml --flash 192.168.1.50
+```
+
+Pick one from each row; every combination works:
+
+| | Options |
+| --- | --- |
+| **Firmware** | `--bin firmware.bin` (ESPHome's ESP8266 build), or `--yaml device.yaml` (compiled with the `esphome` found here, or `--esphome CMD`) |
+| **Stub** | default: the prebuilt one from <https://shelly.frim.nl/stub.bin>, checked against the SHA-256 the site publishes; `--stub FILE`; or `--build-stub`, which compiles it from `stub/` with the compiler ESPHome downloads |
+| **Output** | `--zip PATH` (a file or a directory), `--flash IP`, or both |
+| **Model** | `--model SHSW-25` for a zip; with `--flash` the device is asked (`--list-models` shows the codes) |
+
+`--flash` serves the package from this machine, triggers the Shelly's stock updater and waits until ESPHome answers.
+It asks before replacing the firmware (`--yes` skips that) and refuses if `--model` does not match the device. The
+Shelly has to reach this machine over plain HTTP: from a container use host networking, or `--host`/`--port`. If the
+Shelly has a login set, pass `--auth user:password` (or `SHELLY_AUTH`).
+
+### In the ESPHome container
+
+```sh
+docker exec -it esphome pip install https://github.com/pieter/shelly-gen1-esphome/archive/refs/heads/main.zip
+docker exec -it esphome shelly-esphome --yaml /config/kitchen.yaml --build-stub --flash 192.168.1.50
+```
+
+`--build-stub` uses the ESP8266 compiler and esptool that ESPHome already has there, so nothing is downloaded from us
+except the source. If ESPHome has never compiled for an ESP8266 on that machine, the compiler is not there yet:
+`--yaml` fetches it, or compile any ESP8266 config once.
+
+### Your firmware
+
+- Build for `esp8266:` and give the command ESPHome's `firmware.bin` (it holds the boot loader in the first sector;
+  an app-only file is rejected). It has to be under about 716 KB.
+- The simplest YAML for a Shelly 2.5 pulls in the pin map from this repository, so no adoption step is needed:
+
+  ```yaml
+  packages:
+    shelly: github://pieter/shelly-gen1-esphome/models/SHSW-25.yaml@main
+  esphome:
+    name: kitchen-shelly
+  wifi:
+    ssid: !secret wifi_ssid
+    password: !secret wifi_password
+  ```
+
+  Without Wi-Fi settings the firmware opens the *Shelly Setup* access point instead, as in the web flow.
+- Keep `ota: platform: esphome` so later updates work.
+
+### If you do not want to trust our binaries
+
+The only compiled pieces are the stub (about 560 lines of C in `stub/`, with host tests) and the first-boot firmware of
+the web flow. With the command you need neither as a download: your firmware comes from your own YAML, and
+`--build-stub` compiles the stub from source. The command prints the stub's SHA-256; a stub built with the same
+compiler has the same bytes as the published `stub.bin`, so you can compare it with `sha256sum` or
+`packages.json` (`stub_sha256`). The stub's SHA-256 check of the firmware guards against corruption, not against
+someone swapping the whole package: the stock Shelly updater verifies nothing.
+
 ## Going back to the stock firmware
 
 The site cannot offer the original firmware (it is Shelly's). You need your model's official package, which Shelly
@@ -56,6 +128,7 @@ Not supported for models with the 4 MB layout (Plug2).
 | Path | What |
 | --- | --- |
 | `stub/` | the stub: `core.c` (portable logic, unit-tested on the host), `stub.c` (ESP8266 ROM bindings), `sha256.c` |
+| `shelly_gen1_esphome/` | the `shelly-esphome` command (`pyproject.toml`; reuses `tools/` and `stub/`) |
 | `tools/` | `mkslot.py`, `mkpackage.py`, `mkrestore.py`, `patch_import_url.py`, `verify_package.py`, `build_site.py`, `build_models.py`; `models.json` (facts per model, from Shelly's manifests), `model_info.json` (names, test status, `real` for devices tried in hand) |
 | `bootstrap/` | the generic first-boot ESPHome firmware (compiled once; the model's adoption URL is patched in per package) |
 | `models/` | adoption packages the ESPHome dashboard includes; `generic.yaml` for models without a template |

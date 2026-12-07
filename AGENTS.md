@@ -16,8 +16,24 @@ what DESIGN.md already records; inspect live state before acting on a device.
 4. Ask the owner before converting a real device; converting replaces the firmware. Going back needs a computer and
    Shelly's official package (README, "Going back").
 
+## Converting a device with your own firmware (as an agent)
+`shelly-esphome` (package `shelly_gen1_esphome/`, `uvx --from git+https://github.com/pieter/shelly-gen1-esphome
+shelly-esphome --help`) does steps 1 to 3 above and more: it reads the model from the device, wraps an ESPHome
+`firmware.bin` (`--bin`) or a compiled YAML (`--yaml`) in the stub with a prebuilt (default), given (`--stub`) or
+locally built (`--build-stub`) stub, writes a zip (`--zip`) and/or serves it and triggers the stock updater (`--flash IP`).
+It asks before flashing; without a terminal it needs `--yes`, which is the owner's decision, not yours (step 4 above
+applies). Exit code 0 means ESPHome answered on port 6053; 3 to 5 are explained by `--help`.
+
 ## Working on the code
 - Host tests (no device): `LOCAL=1 test/run_host_tests.sh`. Everything in `stub/core.c` must keep passing there.
+- The command's tests need no device: `python3 -m unittest discover -s test -p 'test_*.py'` (a fake Shelly serves
+  `/shelly` and `/ota`). The stub-build test runs only where the ESP8266 compiler is (the ESPHome container, CI). The
+  command imports `tools/*.py` by putting that directory on `sys.path` (`shelly_gen1_esphome/__init__.py`); `pyproject.toml`
+  force-includes the files it needs in the wheel. If `stub/` gains a file the stub build needs, add it there and to
+  `stubbuild.py`, or `--build-stub` breaks in an installed copy (this happened once with `sha256.h`).
+- The stub banner carries a fixed `STUB_VERSION`, not `__DATE__`/`__TIME__`, so the same sources build to the same bytes
+  (CI compares `scripts/build_stub.sh` with `stubbuild.py`). Do not put timestamps back; bump the string when the
+  stub's behaviour changes.
 - Build everything: see "Build and test without any device" in `README.md`; `tools/verify_package.py` checks a package
   without a device. CI (`.github/workflows/site.yml`) does the same and publishes `dist/` to GitHub Pages.
 - `scripts/` (flashing model layouts, forward and restore tests, manifest probing) need the author's bench: a spare

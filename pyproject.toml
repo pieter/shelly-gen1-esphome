@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shelly-gen1-esphome"
+version = "0.1.0"
+description = "Convert a Shelly Gen1 to ESPHome with one ordinary firmware update from the Shelly's own web page"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []   # standard library only: it also runs with the plain python3 inside the ESPHome container
+
+[project.scripts]
+shelly-esphome = "shelly_gen1_esphome.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["shelly_gen1_esphome"]
+
+# The command reuses the packaging tools and, for --build-stub, the stub sources from this repository.
+[tool.hatch.build.targets.wheel.force-include]
+"tools/mkslot.py" = "shelly_gen1_esphome/tools/mkslot.py"
+"tools/mkpackage.py" = "shelly_gen1_esphome/tools/mkpackage.py"
+"tools/verify_package.py" = "shelly_gen1_esphome/tools/verify_package.py"
+"tools/models.json" = "shelly_gen1_esphome/tools/models.json"
+"tools/model_info.json" = "shelly_gen1_esphome/tools/model_info.json"
+"stub/stub.c" = "shelly_gen1_esphome/stub/stub.c"
+"stub/core.c" = "shelly_gen1_esphome/stub/core.c"
+"stub/core.h" = "shelly_gen1_esphome/stub/core.h"
+"stub/sha256.h" = "shelly_gen1_esphome/stub/sha256.h"
+"stub/sha256.c" = "shelly_gen1_esphome/stub/sha256.c"
+"stub/stub.ld" = "shelly_gen1_esphome/stub/stub.ld"
