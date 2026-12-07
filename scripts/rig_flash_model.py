@@ -21,7 +21,7 @@ ap.add_argument("--zip")
 ap.add_argument("--own-fs", action="store_true", help="use the package's own filesystem (no Wi-Fi settings: stock starts its setup access point)")
 a = ap.parse_args()
 if TTY == "/dev/ttyUSB0":
-    sys.exit("refusing: ttyUSB0 is the Zigbee coordinator")
+    sys.exit("refusing: ttyUSB0 belongs to another device on the author's server")
 
 z = zipfile.ZipFile(a.zip or f"{HOME}/rehearsal/official/{a.model}.zip")
 mf = next(n for n in z.namelist() if n.endswith("manifest.json"))

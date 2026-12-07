@@ -3,7 +3,7 @@
 # Usage: dump_state.sh [slot1_bytes]
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd); TTY=${TTY:-/dev/ttyUSB1}; n=${1:-4096}
-[ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 is the Zigbee coordinator" >&2; exit 1; }
+[ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 belongs to another device on the author's server" >&2; exit 1; }
 img=$(docker inspect esphome --format '{{.Config.Image}}'); gid=$(getent group dialout | cut -d: -f3)
 mkdir -p "$here/build/dumps"
 run(){ docker run --rm --user 1000:1000 --group-add "$gid" --device "$TTY" -v "$here":/work --entrypoint python3 "$img" -m esptool --port "$TTY" --baud 460800 "$@" >/dev/null 2>&1; }

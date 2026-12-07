@@ -6,7 +6,7 @@
 set -euo pipefail
 GOLDEN=${1:-$HOME/rehearsal/golden/rig-stock-clean-2MiB.bin}
 TTY=${TTY:-/dev/ttyUSB1}; SHELLY=${SHELLY_IP:-192.168.0.76}
-[ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 is the Zigbee coordinator" >&2; exit 1; }
+[ "$TTY" != /dev/ttyUSB0 ] || { echo "refusing: ttyUSB0 belongs to another device on the author's server" >&2; exit 1; }
 [ -r "$GOLDEN" ] || { echo "golden image not found: $GOLDEN" >&2; exit 1; }
 img=$(docker inspect esphome --format '{{.Config.Image}}'); gid=$(getent group dialout | cut -d: -f3)
 docker rm -f stub-capture >/dev/null 2>&1 || true

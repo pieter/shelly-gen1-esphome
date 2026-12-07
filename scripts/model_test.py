@@ -15,7 +15,7 @@ SHELLY = os.environ.get("SHELLY_IP", "192.168.0.76")
 HOST = os.environ.get("HOST_IP", "192.168.0.50")
 PORT = int(os.environ.get("PORT", "8099"))
 if TTY == "/dev/ttyUSB0":
-    sys.exit("refusing: ttyUSB0 is the Zigbee coordinator")
+    sys.exit("refusing: ttyUSB0 belongs to another device on the author's server")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("model")
