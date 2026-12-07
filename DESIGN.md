@@ -232,6 +232,26 @@ last sectors of the output are written over the end of it. It worked here, so eb
 read ahead, but the margin has not been measured (I did not read eboot's source for it),
 and a larger gzip size could break it. Not yet tried: a second run, other app sizes.
 
+### What the stock updater needs from the package (tested 2026-12-07, SHSW-25 only)
+
+The official zip is not needed for the forward path. A hand-built zip with a hand-written
+manifest was tried against the rig:
+
+| Package | Result |
+| --- | --- |
+| manifest with only the `fw` part | rejected (the Shelly drops the connection after the manifest) |
+| `fw` + `fs` parts, real app name `switch25`, no boot / boot_cfg / rf_cal / sys_params parts | accepted, converted |
+| same, with a blank (all `0xFF`) 256 KiB `fs` part | accepted, converted |
+| `fw` + official `fs`, made-up app name | rejected |
+
+So the updater needs: the right app name for the model, an `fs` part (content irrelevant,
+blank works), our `fw` part, matching checksums, and a version it has not seen. The `fw`
+part's `addr`/`addr1`/`src` fields were copied from the official manifest and not varied.
+Per model we need only a small table (app name, boot-config address, limits), no Shelly
+blobs. The restore path does need Shelly's stock firmware, factory filesystem and
+bootloader, so those are fetched from Shelly at restore time (or taken from a local zip).
+Untested: a tiny or zero-length `fs` part, dropping the `addr` fields, other models.
+
 ### Hardware watchdog
 
 - Armed when the stub starts, in both flows (`0x60000900` reads `0x39`), but with
