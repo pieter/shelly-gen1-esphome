@@ -65,13 +65,19 @@ void stub_main(void) {
 
   if (r == STUB_INSTALLED) {
     /*
-     * Do not reset by writing the RTC software-reset bit: on the rig the chip then
-     * failed to boot the new bootloader (only a hardware or watchdog reset worked).
-     * The hardware watchdog resets the spinning stub after about 28 s.
+     * Reset through the hardware watchdog: stop feeding it and shrink its timing registers
+     * so it bites within a moment instead of after 8 to 28 s. (An RTC software reset
+     * left the chip unable to boot the new bootloader on the rig; a watchdog reset boots
+     * fine. The watchdog is armed when we start, in both flows we run in.)
      */
-    ets_printf("[stub] done; waiting for the watchdog reset (about 30 s)\r\n");
-    WDT_CTL |= 1; /* make sure it is armed, then stop feeding it */
-    ets_printf("[stub] watchdog registers now: ctl 0x%x reg1 0x%x op 0x%x\r\n", WDT_CTL, WDT_REG1, WDT_OP);
+    ets_printf("[stub] done; resetting through the watchdog\r\n");
+    for (volatile u32 i = 0; i < 3000000; i++) { /* let the UART drain */
+    }
+    WDT_CTL |= 1;
+    WDT_REG1 = 1;
+    WDT_OP = 1;
+    WDT_OP_ND = 1;
+    feed();
   } else {
     ets_printf("[stub] nothing more to do; the watchdog will reset the board\r\n");
   }

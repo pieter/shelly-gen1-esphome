@@ -119,10 +119,12 @@ a small flash-access interface (tested on the host with a simulated NOR flash);
      slot 0), stage a verified copy in the other slot first (about 5 s).
    - Install: body sectors from `0x2000` up with a read-back after each, then the
      boot-config sector (`0x1000`), then sector 0 (eboot) last (about 4.6 s).
-3. The stub stops feeding the hardware watchdog and spins; the watchdog resets the
-   chip about 28 s later. eboot starts the ESPHome app at `0x1000`.
+3. The stub shrinks the hardware watchdog's timing registers and stops feeding it;
+   the chip resets about 0.6 s later. eboot starts the ESPHome app at `0x1000`.
 
-Total from the `/ota` trigger to ESPHome answering: roughly 45 to 55 s.
+Total from the `/ota` trigger to ESPHome logging on its serial port: about 20 s
+(slot 1 landing; the staging case adds about 5 s). Before the fast reset the stub
+waited 28 s for the watchdog.
 
 Why one boot: an earlier design relocated the whole slot image to slot 1 and reset.
 After a watchdog reset the watchdog stays disarmed, so the second boot, which has to
@@ -204,8 +206,7 @@ delivered with `/ota?url=`:
   loop. A flasher normally patches the header; `mkrestore.py` sets DIO, 2 MB, 40 MHz.
 - With both fixed: ESPHome OTA of the 934 KB restore image (527 KB gzipped, upload
   about 8.5 s) leads to stock booting, mounting its filesystem and running. Stub:
-  verify 1.2 s, stage 12.6 s, install 11.6 s, watchdog reset 8.4 s after the stub
-  stops. Flash afterwards equals the official parts (stock only rewrote its
+  verify 1.2 s, stage 12 s, install 12 s, then the reset. Flash afterwards equals the official parts (stock only rewrote its
   filesystem and rboot its config).
 
 ### Hardware watchdog
@@ -218,6 +219,10 @@ delivered with `/ota?url=`:
   had been overwritten yet.
 - After a watchdog reset the watchdog stays disarmed: a stub that has already been
   reset once spins forever, and the restore never finishes. Hence the single boot.
+- Writing `1` to `0x60000904` (reg1), `0x60000908` (op) and `0x6000090C` (op_nd) and
+  then feeding once makes it bite within about 0.6 s, in both flows. Writing only
+  `op = 0` did not shorten the wait. (The meaning of the registers is inferred from
+  these experiments, not from documentation.)
 - An RTC software reset by the stub left the chip unable to boot the new bootloader
   (hardware and watchdog resets worked), so the stub does not use it.
 
@@ -246,7 +251,6 @@ the password). `scripts/rig_restore.sh` rewrites it in about 25 s.
   flash backup first).
 - Cold-boot case: if the watchdog were not armed when the stub starts, nothing would
   reset the chip after the install. Not observed in either flow.
-- Faster reset than waiting for the watchdog (28 s forward, 8 s restore).
 - Whether the ESPHome OTA paths other than `esphome upload` (dashboard, web server
   `/update`) accept the 934 KB restore image; the uncompressed size is above the free
   sketch space, so it relies on the gzip upload.
