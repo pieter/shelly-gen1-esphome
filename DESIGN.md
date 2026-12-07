@@ -396,6 +396,12 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
   in its mDNS record, and ESPHome's dashboard on the server listed it under *importable* with that
   URL. Adopting (the dashboard fetching the model's YAML from the URL) was not run; the URL in the
   test was a placeholder.
+- The import URL can be chosen per request: it is a NUL-terminated string in the firmware, so a
+  server (or CI) can patch it in the prebuilt binary (`tools/patch_import_url.py`, shorter or equal
+  length, NUL padded) before hashing it into the slot image. Tested on the rig: the patched
+  firmware boots and advertises the new URL over mDNS; nothing in the boot path checks a checksum
+  of the app. The URL has to be of the `github://owner/repo/path.yaml@ref` form, because the
+  dashboard fetches it from GitHub, so the per-model YAML files live in a repository.
 - ESPHome's own `esphome upload`/`run` cannot push to a stock Shelly (its upload code knows only
   the `esphome` and `web_server` OTA platforms), so the package still has to be fetched by the
   Shelly from a server.
