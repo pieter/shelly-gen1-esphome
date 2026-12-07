@@ -746,6 +746,10 @@ portal's update page exists only while the setup access point is up. Serial flas
 README, the banner override documented, and the `--yaml` example given an `api:` key. Shipping it now would break adoption for
 dashboards older than October 2026 two months early, for no gain until March.
 
+**Decision (2026-12-07):** the owner will come back to this in February 2027, before ESPHome 2027.3.0. It only bites users whose
+own ESPHome (the dashboard that does the adoption install) is 2027.3.0 or newer; our bootstrap, built in CI with the pinned
+2026.10.2, is not the trigger and needs no change for it. A reminder is scheduled for 2027-02-08.
+
 **Not tested:** the Device Builder's real adoption screen with the option in a package (the config merge and the uploader were),
 and the behaviour of an ESPHome 2027.3 uploader (it does not exist yet).
 
