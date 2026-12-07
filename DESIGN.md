@@ -625,11 +625,8 @@ settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
   Plug S, Bulb, RGBW2 and others), app names, slot addresses, flash size.
 - Larger ESPHome payloads: forward limit is 733,168 bytes of slot image minus the
   stub; the staging copy must fit in the other slot.
-- **ESPHome 2027.3.0 removes the plaintext OTA fallback.** The uploader of 2026.10.2 warned during the Shelly 1 adoption: the
-  device "did not offer OTA encryption; continuing in plaintext ... This plaintext fallback is removed in 2027.3.0". Our bootstrap
-  (and the model files) use `ota: platform: esphome` without encryption and are built with 2026.10.2, so a dashboard of 2027.3 or
-  later could not do the first OTA to a freshly converted bootstrap, which is the adoption step. To look into before then: how the
-  bootstrap can offer OTA encryption without a shared secret, or ESPHome's own route for first installs of an unconfigured node.
+- **ESPHome 2027.3.0 removes the plaintext OTA fallback**: investigated, with a tested fix that is not shipped yet. See
+  "ESPHome OTA encryption and the adoption step".
 - Shelly 2.5 power channels in `models/SHSW-25.yaml`: swapped and one inverted according to the ESPHome device database,
   unverified here (no load has been connected to a converted unit); see the mains section above.
 
@@ -696,6 +693,61 @@ The stub banner used to print `__DATE__ __TIME__`, which made every build differ
 version string; three builds (one a minute later) are byte-identical, and `stubbuild.py` produces the same bytes as the
 script. This changes the stub's bytes but not its code; the layouts above were rerun with it, the other five bench models
 were not.
+
+## ESPHome OTA encryption and the adoption step (investigated 2026-12-07)
+
+**What ESPHome is changing** (upstream: PRs 18489, 19396, 23791; the OTA docs; the 2026.10 release notes): 2026.9.0 added
+Noise-encrypted OTA, whose key is the device's API key. 2026.10.0 added `allow_plaintext_upload` under `ota: encryption:`.
+**2027.3.0 removes the plaintext fallback**: an upload that has an API key but meets a device that cannot offer encryption is
+then refused. 2027.7.0 removes the OTA `password` (we never used one).
+
+**Who is affected: only the adoption step.** The first OTA of the full configuration onto a freshly converted bootstrap. The
+bootstrap and `generic.yaml` have `api:` without a key, so they cannot offer encryption. Not affected: the conversion itself
+(Shelly's own updater), `shelly-esphome --bin/--yaml` (same), and `--restore --flash` (it uploads to adopted devices, which
+have keys). How adoption writes its config (Device Builder 1.25.0, `generate_adoption_yaml`): `packages:`, `esphome:`, Wi-Fi, and an
+API key, either one Home Assistant provisioned or one it mints; it never writes any `ota:` setting. So the adopted config
+has an API key and no `ota: encryption:`, and today the upload "tries the api key, falling back to plaintext" with a warning.
+After 2027.3.0 that is refused with: "An OTA encryption key is configured but the device did not offer encryption; refusing
+to send the image in plaintext."
+
+**Tested** (the Shelly 1 at .98, ESPHome 2026.10.2, config files that mimic an adoption, then removed; the unit ended on its
+normal configuration):
+
+| Step | Result |
+| --- | --- |
+| Put the unit in a bootstrap-like state (Wi-Fi, no API key) | OTA ok; the API offers no encryption, no entities |
+| Install an adoption-shaped config whose package has a bare `ota: encryption:` and no migration option | **refused**, nothing changed on the unit |
+| Same, with `allow_plaintext_upload: true` supplied by the package | OTA ok in plaintext with the notice "expected once, on the install that migrates a device which never encrypted"; the unit then offers encryption and runs the Shelly 1 entities |
+| A second install of that config | OTA ok, encrypted; the "remove allow_plaintext_upload" banner appears |
+| Install the normal published config again | OTA ok, encrypted: the unit is back on its normal configuration |
+| `allow_plaintext_upload: false` in the user's own config | merges and validates: it overrides the package, so the banner can be silenced |
+| An adoption config with no API key and the package's bare `encryption:` | fails validation: "'ota' encryption has no key and there is no 'api' encryption key to inherit" |
+
+The refusal in the second row is the class that already exists today (an `encryption:` block present). The plain adoption config
+(API key, no block) can only be refused once 2027.3.0 exists, so that part rests on ESPHome's docs ("after that step 1 is refused").
+
+**The fix, and what it costs.** Put `ota: - platform: esphome` with `encryption:` and `allow_plaintext_upload: true` in every model
+file and in `generic.yaml`. Adoption keeps working (the Device Builder's check for a package that "already encrypts" only reacts to
+an OTA `key:` or an unreadable string, so it still mints the API key), and the adopted firmware requires encrypted OTA from the
+first install on: the Wi-Fi password and API key in the image no longer travel in plaintext afterwards, which is better than today.
+- It needs the uploading ESPHome to be **2026.10.0 or newer**; an older one rejects the unknown option and adoption fails with a
+  validation error. (The latest stable is 2026.11.2; the 2026.12 beta is out.)
+- Every later upload prints a seven-line banner telling the user to remove the option, which they cannot do inside a package. The
+  override above silences it; removing the option from our files later does too (packages load from `main`, cached for a day).
+- A bare `encryption:` needs an API key to inherit: if the dashboard cannot mint one (it warns "adopted without a key"), the config
+  fails validation until the user adds a key. The README's `--yaml` example without any `api:` would hit this too.
+
+**Alternatives considered.** A bootstrap with a runtime-provisioned key (Home Assistant pushes one): helps only users who adopt
+through Home Assistant, not dashboard-only users. A shared key baked into the bootstrap: the dashboard's new key would not match, and
+the rotation option `old_key:` (2026.12) would need that shared key to be public, which gives no confidentiality. The captive
+portal's update page exists only while the setup access point is up. Serial flashing works but defeats the purpose.
+
+**Recommendation, not done:** ship the fix about one release before 2027.3.0 (February 2027), with the 2026.10 requirement in the
+README, the banner override documented, and the `--yaml` example given an `api:` key. Shipping it now would break adoption for
+dashboards older than October 2026 two months early, for no gain until March.
+
+**Not tested:** the Device Builder's real adoption screen with the option in a package (the config merge and the uploader were),
+and the behaviour of an ESPHome 2027.3 uploader (it does not exist yet).
 
 ## Publishing notes
 
