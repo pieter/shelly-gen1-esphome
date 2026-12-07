@@ -22,7 +22,7 @@ new Function('module', 'exports', scripts[0] + '\nreturn module.exports;')(mod, 
 global.ShellyRestore = mod.exports;
 const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.href ? String(e.href) : null, download: e.download || null });
 (async () => {
-  new Function(scripts[1] + '\nglobalThis.__page = {sel, ip, drop, picker, out, open_, status, cmd};')();
+  new Function(scripts[1] + '\nglobalThis.__page = {sel, ip, drop, picker, out, open_, status, cmd, zipsel};')();
   const P = global.__page, result = { rows: [], ips: [], steps: [], options: [] };
   for (const r of els.compat.children) {
     const link = r.children[2].children[0];
@@ -35,7 +35,13 @@ const show = e => ({ tag: e.tag, cls: e.className, text: e.textContent, href: e.
     result.ips.push({ model, ip, href: P.open_.href || null, status: P.status.textContent, disabled: P.open_.attrs['aria-disabled'] || null });
   }
   P.sel.value = 'SHSW-25'; P.sel.listeners.change();
-  result.zipLink = show(els.getzip.children.find(c => c.tag === 'a') || new El('none'));
+  result.zipLink = show(els.getzip.children.find(c => c.tag === 'a') || new El('none'));   // follows the model of step 2
+  result.zipSelected = P.zipsel.value;
+  P.zipsel.value = 'SHPLG-S'; P.zipsel.listeners.change();                                    // and can be changed on its own
+  result.zipLink2 = show(els.getzip.children.find(c => c.tag === 'a') || new El('none'));
+  result.zipOptions = P.zipsel.children.map(g => [g.label, g.children.length]);
+  P.zipsel.value = ''; P.zipsel.listeners.change();
+  result.zipLinkNone = els.getzip.children.length;
   for (const files of INPUT.steps) {
     const fl = files.map(f => ({ name: f.name, arrayBuffer: async () => b64(f.b64).buffer.slice(0) }));
     await P.drop.listeners.drop({ preventDefault() {}, dataTransfer: { files: fl } });

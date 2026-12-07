@@ -115,6 +115,9 @@ Shelly's package for your model (`<MODEL>.zip`), or a full flash backup of your 
 with `esphome upload your-device.yaml --device <ip> --file restore-<MODEL>.bin`. Drop your ESPHome `firmware.bin` along
 with it to use its boot loader and check that the upload fits beside it (see the size note below).
 
+Shelly's packages are at `http://firmware.shelly.cloud/gen1/<MODEL>.zip`, listed (all models, with versions) in
+[Shelly's index](https://api.shelly.cloud/files/firmware); the card links to the right one for the model you pick.
+
 The command does all of that in one go: it fetches the package from Shelly's own server (plain HTTP, like the Shelly's own
 updater; Shelly publishes no checksum), builds the image and uploads it through ESPHome's normal OTA:
 
@@ -127,7 +130,7 @@ the boot loader and the size check, and `esphome upload` takes the OTA settings 
 
 - `--bin firmware.bin --image restore-stock.bin` only writes the image; upload it yourself with
   `esphome upload kitchen.yaml --device <ip> --file restore-stock.bin`. The image contains Shelly's firmware: keep it private.
-- `--stock-zip FILE` uses an official package you downloaded (`http://firmware.shelly.cloud/gen1/<MODEL>.zip`).
+- `--stock-zip FILE` uses an official package you downloaded.
 - `--stock-image FILE` restores a full flash backup you made of that unit (the first 1 MB): its Wi-Fi settings come back,
   and the command waits for stock to answer on the same address.
 

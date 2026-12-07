@@ -60,6 +60,7 @@
   .drop { border:2px dashed var(--line); text-align:center; box-shadow:none; }
   .drop.over { border-color:var(--accent); background:var(--benchbg); }
   .drop .pick { color:var(--accent); text-decoration:underline; cursor:pointer; font-weight:400; display:inline; margin:0; }
+  .drop select { width:auto; max-width:100%; padding:.25rem .5rem; font-size:.9rem; }
   .drop #restore-out { text-align:left; } .drop #restore-out .button { display:inline-block; padding:.6rem 1.1rem; }
   .drop #restore-out pre { text-align:left; }
   ul { margin:.4rem 0; padding-left:1.2rem; } li { margin:.3rem 0; }
@@ -122,7 +123,8 @@
 <div class="card drop" id="drop">
   <div><strong>Drop Shelly's firmware here</strong> <span class="muted">or <label for="file" class="pick">choose a file</label></span></div>
   <input type="file" id="file" multiple hidden>
-  <p class="muted">The <code>.zip</code> from Shelly for your model<span id="getzip"></span>, or a full backup of your unit. You can add your ESPHome <code>firmware.bin</code> too.</p>
+  <p class="muted">The <code>.zip</code> from Shelly for your model, or a full backup of your unit. You can add your ESPHome <code>firmware.bin</code> too.</p>
+  <p class="muted">Get Shelly's package: <select id="zipmodel" aria-label="Model"></select> <span id="getzip"></span> · <a href="https://api.shelly.cloud/files/firmware">Shelly's list of all downloads</a></p>
   <div id="restore-out" aria-live="polite"></div>
 </div>
 <p class="muted">Or in one command, which also downloads Shelly's package and uploads for you:</p>
@@ -157,14 +159,18 @@ const rank = m => TIERS.findIndex(([t]) => t === tier(m));
 const byLabel = (a, b) => label(a).localeCompare(label(b));
 const order = [...names].sort((a, b) => rank(a) - rank(b) || byLabel(a, b));
 
-sel.innerHTML = '<option value="">Choose the model…</option>';
-for (const [t, title] of [['real', 'Real device'], ['bench', 'Bench tested'], ['none', 'Assumed to work']]) {
-  const list = order.filter(m => tier(m) === t);
-  if (!list.length) continue;
-  const g = document.createElement('optgroup'); g.label = title;
-  for (const m of list) { const o = document.createElement('option'); o.value = m; o.textContent = label(m); g.appendChild(o); }
-  sel.appendChild(g);
+function fillModels(select) {
+  select.innerHTML = '<option value="">Choose the model…</option>';
+  for (const [t, title] of [['real', 'Real device'], ['bench', 'Bench tested'], ['none', 'Assumed to work']]) {
+    const list = order.filter(m => tier(m) === t);
+    if (!list.length) continue;
+    const g = document.createElement('optgroup'); g.label = title;
+    for (const m of list) { const o = document.createElement('option'); o.value = m; o.textContent = label(m); g.appendChild(o); }
+    select.appendChild(g);
+  }
 }
+const zipsel = document.getElementById('zipmodel');
+fillModels(sel); fillModels(zipsel);
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const body = document.getElementById('compat');
@@ -199,18 +205,19 @@ function update() {
     status.textContent = m && !raw ? 'Enter the IP address of the Shelly.' : (raw && !okIp ? 'That is not an IPv4 address (like 192.168.1.50).' : (okIp ? 'Choose the model.' : ''));
   }
 }
-sel.addEventListener('change', () => { update(); zipLink(); }); ip.addEventListener('input', update); update();
+sel.addEventListener('change', () => { update(); zipsel.value = sel.value; zipLink(); }); ip.addEventListener('input', update); update();
+zipsel.addEventListener('change', zipLink);
 
 // ---- going back: build the restore image from Shelly's firmware, here in the browser (restore.js) ----
 const R = window.ShellyRestore, drop = document.getElementById('drop'), picker = document.getElementById('file'),
       out = document.getElementById('restore-out'), state = {main: null, firmware: null, url: null}, assets = {};
 const modelOf = app => names.find(m => pk[m].app === app);
-function zipLink() {   // the link to Shelly's package for the model chosen in step 2
-  const holder = document.getElementById('getzip'), m = sel.value;
+function zipLink() {   // the link to Shelly's own download of the package for the model picked here
+  const holder = document.getElementById('getzip'), m = zipsel.value;
   holder.textContent = '';
   if (!m) return;
   const a = el('a', '', 'download ' + m + '.zip'); a.href = 'http://firmware.shelly.cloud/gen1/' + m + '.zip';
-  holder.appendChild(document.createTextNode(' (')); holder.appendChild(a); holder.appendChild(document.createTextNode(')'));
+  holder.appendChild(a);
 }
 async function asset(name, want) {   // stub.bin and eboot.bin of this site, checked against the published SHA-256
   if (!assets[name]) {

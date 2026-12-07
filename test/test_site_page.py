@@ -109,6 +109,14 @@ class SitePageTests(unittest.TestCase):
         self.assertEqual(r["ips"][7]["status"], "Choose the model.")
         self.assertEqual(r["zipLink"]["href"], "http://firmware.shelly.cloud/gen1/SHSW-25.zip")
 
+    def test_the_link_to_shellys_own_download_has_its_own_model_picker(self):
+        r = self.run_page()
+        self.assertEqual(r["zipSelected"], "SHSW-25")                   # follows the model chosen in step 2
+        self.assertEqual(r["zipLink2"]["href"], "http://firmware.shelly.cloud/gen1/SHPLG-S.zip")   # and is changeable
+        self.assertEqual(r["zipOptions"], r["options"])                 # the same models as step 2
+        self.assertEqual(r["zipLinkNone"], 0)                           # no link without a model
+        self.assertIn('href="https://api.shelly.cloud/files/firmware"', self.read("index.html").decode())   # Shelly's full list
+
     def test_dropping_shellys_package_builds_the_restore_image(self):
         r = self.run_page(steps=[[("SHSW-25.zip", self.zip_bytes)]])
         step = r["steps"][0]
