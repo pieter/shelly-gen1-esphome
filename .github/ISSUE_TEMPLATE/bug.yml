@@ -1,0 +1,16 @@
+name: Bug
+description: Something is wrong with the website, the command or the documentation
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: What you did, what you expected and what happened instead. For the command, the full command line (without secrets) and its output.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The browser and device for the website, or `shelly-esphome --version` and your Python for the command.

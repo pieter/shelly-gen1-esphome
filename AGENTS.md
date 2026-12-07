@@ -55,6 +55,9 @@ the ESPHome firmware running now, the official package comes from `firmware.shel
   or 206, follows redirects, rejects chunked and `https://`.
 - The packages must never contain Shelly firmware, Wi-Fi credentials or anything private. `tools/verify_package.py` and
   the build check structure; check secrets yourself before publishing anything.
+- Licence: MIT for everything in this repository (`LICENSE`), with credits and the GPL source offer for the ESPHome firmware
+  inside the packages in `NOTICE.md`. Keep it that way: no GPL or otherwise copyleft code in the repository (the stub must
+  stay free of ESPHome code), and add third-party code or data to `NOTICE.md` when it comes in.
 - Do not commit secrets, golden flash images or logs (`.gitignore` covers `build/`, `logs/`, `dist/`, `*.zip`, `*.bin`).
 - Status per model lives in `tools/model_info.json` (`verified` = converted on the bench; `real: true` = also tried on a
   real device, which the site and README show separately). Change either only with test evidence recorded in DESIGN.md.

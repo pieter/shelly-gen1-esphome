@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Convert a Shelly Gen1 to ESPHome with one ordinary firmware update from the Shelly's own web page"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
 dependencies = []   # standard library only: it also runs with the plain python3 inside the ESPHome container
 
 [project.scripts]

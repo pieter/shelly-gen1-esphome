@@ -1,0 +1,59 @@
+name: Device report
+description: Tell us how converting (or restoring) a Shelly went, whether it worked or not
+title: "[device] "
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Reports are the most useful thing you can give this project, above all for models marked **Assumed** in the
+        compatibility table, which nobody has tried yet. A failure is as useful as a success.
+
+        Please do not paste Wi-Fi passwords, API keys or tokens.
+  - type: input
+    id: model
+    attributes:
+      label: Model code
+      description: The `type` field of `http://<ip of the Shelly>/shelly`, for example `SHSW-25`.
+      placeholder: SHSW-25
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Stock firmware before
+      description: The `fw` field of the same page, for example `20230913-112234/v1.14.0-gcb84623`.
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: How did you convert it?
+      options:
+        - The website (shelly.frim.nl)
+        - "shelly-esphome --flash"
+        - "shelly-esphome --zip, then the Shelly's own updater"
+        - Restoring the stock firmware (the website or --restore)
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Worked
+        - Converted, but something is wrong
+        - Did not convert (the Shelly stayed on its stock firmware)
+        - The Shelly stopped responding and needs a cable
+        - Restored to stock, it works
+        - Restoring failed
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: |
+        What you saw at each step: the *Shelly Setup* network, adopting it in ESPHome, whether the relays, inputs and power
+        readings work. For a failure, add what the Shelly or the command printed.

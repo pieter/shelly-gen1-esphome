@@ -172,5 +172,5 @@ For humans and agents alike: [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-Not decided yet; until then all rights are reserved. Suggestion: GPL-3.0-or-later for the stub (ESPHome's C++ is GPLv3),
-MIT for the tools. rboot is MIT and must be credited.
+MIT, see [LICENSE](LICENSE). The ESPHome firmware inside the packages is ESPHome's own, under its licences (GPL-3.0 for
+its C++ runtime); the source, the credits and rboot's notice are in [NOTICE.md](NOTICE.md).

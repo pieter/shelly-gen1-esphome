@@ -635,11 +635,14 @@ version string; three builds (one a minute later) are byte-identical, and `stubb
 script. This changes the stub's bytes but not its code; the layouts above were rerun with it, the other five bench models
 were not.
 
-## Publishing notes (not decided)
+## Publishing notes
 
-- Licence: ESPHome's C++ is GPLv3 and its Python is MIT, so GPL-3.0-or-later for
-  the stub and MIT for the packaging tool fits the ecosystem. rboot is MIT
-  (credit it). Undecided.
+- Licence: MIT for the repository (decided 2026-12-07; `LICENSE`, credits in `NOTICE.md`). The stub contains no ESPHome code
+  (it is a separate program in the flash image, written against ESP8266 ROM functions and rboot's boot-config layout), so
+  ESPHome's GPLv3 C++ does not reach it; an earlier suggestion of GPL for the stub was unnecessary. What the site serves
+  is different: the firmware inside each package is an ESPHome build, GPLv3 for its C++ runtime, so `NOTICE.md` points to
+  its source (ESPHome tag 2026.10.2 plus the bootstrap YAML) and the site footer links to it. A dual licence adds nothing:
+  "GPL or MIT" is just MIT, and "MIT or Apache-2.0" would only add a patent grant. rboot is MIT and credited.
 - Do not redistribute Shelly's firmware blobs; download the official package at
   build time and pin the SHA-256 of known versions.
 - Related work: Nebensound/Shelly-for-ESPHome (two-stage, Mongoose-based
