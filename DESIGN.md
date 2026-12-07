@@ -335,6 +335,32 @@ up for 12 hours, a stock update offered. Read-only requests first; I changed not
   powers are swapped and `Power 2` would read negative. To settle it: connect a known load to one relay, switch it on and see
   which entity moves and with which sign; then fix the YAML (this affects every Shelly 2.5 user of the adoption package).
 
+### A real Shelly 1 on stock 1.6.2 (2026-12-07)
+
+A second-hand Shelly 1 (`SHSW-1`, hostname `shelly1-E0E9A4`, hardware `prod-2018-08` batch 2), found by a full flash backup
+over serial (read-only, 53 s at 460800 baud; kept privately): old `rBoot v1.2.1`, boot config at `0x1000` pointing at slot 1,
+stock **1.1.3** in slot 0 and **1.6.2** in slot 1, a Wi-Fi network of its previous owner stored, no login in the settings.
+Wired with Shelly's own pinout of the Shelly 1 (flash/debug header, top to bottom: GND, GPIO0, 3.3V, RXD, TXD; RX and TX
+crossed to the adapter; GPIO0 to GND at power-up for the flash mode; never together with mains). It was put on the owner's
+Wi-Fi through its own access point, and its offered update to 1.14.0 was not taken: the point was to convert from 1.6.2.
+- **Conversion from the live site** (by the owner), with the serial capture running: stock status `updating` at 20:49:50,
+  offline at 20:49:59. The stub's own log: boot config found at `0x1000`; running from slot 0 (`0x8000`), because the
+  unit ran from slot 1 and the stock updater wrote the other one; payload `0x5a070` bytes at `0xc030`, SHA-256 ok; staged
+  at `0x108000` (slot 1, over the running 1.6.2) and verified; installed; reset through the watchdog (`rst cause:4`);
+  ESPHome up. 8 s from the stub's first line to the reset. The bootstrap reached the LAN 62 s after the Shelly went
+  offline, after the owner entered the Wi-Fi in the portal.
+- **What it shows:** a real Shelly 1, build 1.6.2 (March 2020: between the 2019 build and 1.10, a range that could not
+  be rigged on the bench), the old bootloader, and the landing in slot 0 with the stub's staging copy over the running slot.
+- **Not covered:** the relay and the SW input (no mains with the adapter attached, so the relay coil has no supply).
+- **Adoption packages:** until this unit only the SHSW-25 had a model file; every other package adopted `generic.yaml`, a node
+  without relays or inputs. `models/SHSW-1.yaml` adds the Shelly 1's relay (GPIO4) and input (GPIO5), both from Shelly's pinout and
+  the ESPHome device database; the site's Shelly 1 package carries it from now on. `test/test_models.py` checks every model file.
+
+A second second-hand unit, a Shelly 2.5 that "never came online", turned out healthy: its flash held working stock firmware
+(1.9.4 / 1.13.0) and another network's Wi-Fi settings. Flashed over serial with ESPHome and the SHSW-25 model after a full backup,
+it joined the owner's Wi-Fi 9 s after power-up, found the ADE7953 on I2C `0x38` and reports all 10 entities. Relays not
+exercised (no mains). This route (serial) does not exercise our update path.
+
 ### Landing slot and the address fields (bench, 2026-12-07)
 
 Every earlier minimal-package test started with the unit running from slot 0, so the package landed in slot 1. A unit

@@ -1,0 +1,41 @@
+# Shelly 1 (SHSW-1): one relay and one switch input.
+# Pins: GPIO4 switches the relay, GPIO5 reads the SW terminal. Both are in Shelly's own pinout of the Shelly 1
+# (https://shelly.cloud/wp-content/uploads/2020/06/shelly1_pinout.jpg) and in the ESPHome device database
+# (https://devices.esphome.io/devices/Shelly-1). ESPHome's dashboard "adopts" the device by writing a small config that
+# includes this file (name, Wi-Fi and API key come from that config), then compiles and installs it over the air.
+esphome:
+  project:
+    name: shelly-gen1-esphome.bootstrap
+    version: "1.0"
+
+esp8266:
+  board: esp01_1m
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ap:
+    ssid: "Shelly Setup"
+
+captive_portal:
+
+dashboard_import:
+  package_import_url: github://pieter/shelly-gen1-esphome/models/SHSW-1.yaml@main
+
+time:
+  - platform: homeassistant
+
+switch:
+  - platform: gpio
+    name: Relay
+    pin: GPIO4
+
+binary_sensor:
+  - platform: gpio
+    name: Input
+    pin: GPIO5

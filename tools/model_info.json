@@ -134,6 +134,7 @@
  "SHSW-1": {
   "app": "switch1",
   "name": "Shelly 1",
+  "real": true,
   "restore": true,
   "status": "verified"
  },

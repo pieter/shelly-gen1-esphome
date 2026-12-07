@@ -91,8 +91,8 @@ class SitePageTests(unittest.TestCase):
         r = self.run_page()
         self.assertEqual(len(r["rows"]), 26)
         pills = [row["pill"].split("|")[1] for row in r["rows"]]
-        self.assertEqual(pills[0], "Real device")
-        self.assertEqual(pills[1:9], ["Bench"] * 8)
+        self.assertEqual(pills[:2], ["Real device"] * 2)          # the Shelly 2.5 and the Shelly 1
+        self.assertEqual(pills[2:9], ["Bench"] * 7)
         self.assertEqual(pills[9:], ["Assumed"] * 17)
         self.assertTrue(all(row["href"].endswith(".zip") and "/" not in row["href"] for row in r["rows"]))   # relative links
 
