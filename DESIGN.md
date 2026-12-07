@@ -407,6 +407,23 @@ the ESPHome secrets file beforehand (none of the values in it). Static hosting m
 Shelly's `/shelly` reply cannot be read from a web page (no CORS headers), so the landing page has to ask
 for the model.
 
+### Publishing (live since 2026-12-07)
+
+The repository `pieter/shelly-gen1-esphome` builds and publishes everything. `.github/workflows/site.yml` (on every push
+to `main`, about 1.5 minutes): host tests, compile the bootstrap firmware (ESPHome pinned in the workflow, which also
+fetches the ESP8266 compiler), build the stub, then `tools/build_site.py` makes one package per publishable model
+(26 of the 33 ESP8266 models: the 7 battery devices are left out), verifies each with `tools/verify_package.py`, writes
+`packages.json`, `SHA256SUMS` and the landing page, and deploys `dist/` to GitHub Pages with the custom domain
+`shelly.frim.nl` (Enforce HTTPS off). Each package differs only in the model's app name, the `addr` fields for the 4 MB
+layout, and the `dashboard_import` URL patched into the bootstrap (the model's YAML in `models/` if there is one, else
+`models/generic.yaml`). Only the Shelly 2.5 has its own model YAML so far; pin maps for the others must come from a source
+that can be checked, not from memory.
+
+Checked after the first deployment: all 26 packages download over plain HTTP with matching checksums and verify;
+`http://shelly.frim.nl/SHSW-25.zip` and `.../SHPLG2-1.zip` (4 MB layout) converted the rig through the stock updater
+exactly as the landing page's link does; two of the CI-built packages (2.5 and Plug S, boot config at `0x7000`) were
+also run from the local build before publishing.
+
 ### Bootstrap firmware and adoption
 
 `bootstrap/shelly-gen1-bootstrap.yaml` is a generic first-boot ESPHome firmware (364 KB): no Wi-Fi
