@@ -5,7 +5,8 @@ upload through the stock updater, and back again with a single ESPHome OTA uploa
 No Mongoose OS in the converter, no second transfer, no network service while migrating.
 
 Status: works on the rehearsal board (a D1 mini laid out like a Shelly 2.5, firmware
-1.14.0) in both directions. **Not yet tried on a real Shelly.** Power-cut behaviour is
+1.14.0) in both directions, and in the forward direction for nine ESP8266 models and stock
+firmware 1.10 to 1.14 (see DESIGN.md for the matrix and what could not be tested). **Not yet tried on a real Shelly.** Power-cut behaviour is
 untested. Design, measurements and open questions: [DESIGN.md](DESIGN.md).
 
 ## How it works
@@ -16,8 +17,9 @@ untested. Design, measurements and open questions: [DESIGN.md](DESIGN.md).
   if the install would overwrite it, installs the ESPHome image at flash 0 (eboot last)
   and resets through the hardware watchdog. `core.c` is portable and unit-tested on the
   host, `stub.c` binds it to the ESP8266 ROM.
-- `tools/mkslot.py`, `tools/mkpackage.py`: build the slot image and the stock-style zip
-  from Shelly's official package (read from a local file, never redistributed).
+- `tools/mkslot.py`, `tools/mkpackage.py`: build the slot image and the stock-style zip. The package
+  needs no Shelly files: `--model SHSW-25` (or `--app switch25`) writes a minimal manifest from
+  `tools/models.json`, which `tools/build_models.py` builds from the official manifests (facts only).
 - `tools/mkrestore.py`: builds the image that goes back, uploaded as an ordinary ESPHome
   OTA. It carries the stub, the stock bootloader, firmware and factory filesystem.
   ESPHome's own OTA staging area destroys stock's filesystem, so a plain firmware
@@ -49,7 +51,7 @@ Wi-Fi password; keep those private).
 test/run_host_tests.sh                                  # unit tests, simulated flash
 scripts/build_stub.sh stub stub.c core.c sha256.c       # build/stub.bin
 python3 tools/mkslot.py --stub build/stub.bin --payload esphome-firmware.bin -o build/slot.bin
-python3 tools/mkpackage.py --official SHSW-25.zip --slot-image build/slot.bin --version 1.0.9 -o build/install.zip
+python3 tools/mkpackage.py --model SHSW-25 --slot-image build/slot.bin -o build/install.zip   # no Shelly files needed
 scripts/rig_restore.sh                                  # board back to stock with Wi-Fi
 scripts/ota_test.sh build/install.zip forward 100       # stock updater -> ESPHome
 python3 tools/mkrestore.py --official SHSW-25.zip --esphome-firmware esphome-firmware.bin \

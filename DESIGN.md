@@ -297,6 +297,104 @@ A golden image of the rig's full 2 MB flash (stock plus the home Wi-Fi settings,
 phone step is needed) lives outside the repository (`~/rehearsal/golden/`, contains
 the password). `scripts/rig_restore.sh` rewrites it in about 25 s.
 
+## Compatibility (rig, 2026-12-07)
+
+### Which Gen1 models are in scope
+
+`tools/models.json` is built (`tools/build_models.py`) from the 42 packages in Shelly's firmware
+list (`https://api.shelly.cloud/files/firmware`, direct URLs like
+`http://firmware.shelly.cloud/gen1/SHSW-25.zip`). It holds facts only: app name, chip, slot and
+filesystem addresses, boot-config address.
+
+| Group | Models | In scope |
+| --- | --- | --- |
+| ESP8266, rboot, Mongoose OS | 33, e.g. SHSW-1, SHSW-PM, SHSW-21, SHSW-25, SHSW-L, SHPLG-S, SHDM-1/2, SHRGBW2, SHIX3-1, SHUNI-1, SHBDUO-1, SHEM, sensors | yes |
+| ESP32 Plugs (AU, IT, UK) | 3 | no, other chip |
+| CC3200 (Plug, Smart Sensor, 4Pro) | 3 | no |
+| Silicon Labs EFR32 (Motion, TRV) | 3 | no |
+
+All 33 ESP8266 models use the same slot layout (`0x8000` / `0x108000`, filesystems `0xBB000` /
+`0x1BB000`, 256 KiB) except Plug2 (4 MB: slots `0x100000` / `0x200000`, filesystems `0x8000` /
+`0x300000`). The boot config is at `0x1000` on some and `0x7000` on others, so the stub looks at
+both and takes the one that holds a sane rboot config. (rboot's built-in default for slot 1 is
+`0x100000` on at least the Shelly 1; the stub reads the real config, so it does not care.)
+
+### Forward path per model (minimal package, stock v1.14.0, rig laid out from the model's package)
+
+| Model | App | Boot config | Result |
+| --- | --- | --- | --- |
+| SHSW-25 (2.5) | switch25 | 0x1000 | converted |
+| SHSW-1 (1) | switch1 | 0x1000 | converted |
+| SHSW-PM (1PM) | switch1pm | 0x1000 | converted |
+| SHPLG-S (Plug S) | shelly-plug-s | 0x7000 | converted |
+| SHRGBW2 | rgbw2 | 0x7000 | converted |
+| SHIX3-1 (i3) | ix3 | 0x1000 | converted |
+| SHUNI-1 (Uni) | uni | 0x1000 | converted |
+| SHBDUO-1 (Bulb Duo) | bulbduo | 0x7000 | converted |
+| SHPLG2-1 (Plug2, 4 MB layout) | shelly-plug2 | 0x7000 | converted |
+| SHSW-21 (2), SHSW-L (1L), SHDM-2 (Dimmer 2), SHEM | | | not testable: their firmware restarts in a loop on the bare board (missing hardware), also with its own factory filesystem |
+
+In every converted case the updater's User-Agent started with the app name from the table, and the
+stub ran and installed. The untestable four share the layout and the updater build with the tested
+ones; they are not proven.
+
+Rules found for the manifest (beyond the 2.5 findings above):
+- Uni and Bulb Duo reject the package if the `fw` part carries `addr`/`addr1`, or if the zip lists
+  the `fs` file before the `fw` file. Plug2 rejects it **without** `addr`/`addr1`. The package
+  builder now writes `addr`/`addr1` only for non-standard layouts, and lists files in the order of
+  the manifest's parts (manifest, `fw`, `fs`).
+- `scripts/manifest_probe.py MODEL` reruns the elimination for any model.
+
+### Older stock firmware (SHSW-25, rig laid out like a factory unit of that version)
+
+| Version | Result |
+| --- | --- |
+| 1.10.0, 1.10.4, 1.11.8, 1.12.1, 1.13.0 (and 1.14.0) | converted with the same minimal package |
+| 1.5.6, 1.6.0, 1.8.0, 1.9.0, 1.9.4 | cannot be rigged: these firmwares print `MISSING HWINFO` and restart. They want the factory-written `hwinfo_struct.json` in the filesystem, which the rig does not have (also not after a downgrade through the stock updater, which migrates the filesystem). Real devices have it, so this is a rig limit, not a result. |
+
+1.5.6 and 1.6.0 also ship an older bootloader (`rBoot v1.2.1`, not the Cesanta fork, no second slot
+address in the manifest); from 1.8.0 on the bootloader is the one we test with. Devices that old
+should be updated to current stock first (an ordinary stock update), then converted.
+The official packages all say `version: 1.0`, which the updater treats as already installed;
+downgrading through the stock updater needs a repacked zip with another version string.
+
+### What the stock updater sends and accepts
+
+Request: `GET <url>` with
+`User-Agent: switch25/1.0 (MongooseOS/202301031927; esp8266)`,
+`X-MGOS-Device-ID: shellyswitch25-E3C49C 86F3EBE3C49C`,
+`X-MGOS-FW-Version: esp8266 1.0 20230913-112234/v1.14.0-gcb84623`, `Range: bytes=0-`,
+`Connection: close`. The first token of the User-Agent is exactly the app name the manifest needs,
+so a server can answer every model from one URL. (It is not the model code: `SHSW-25` is not in
+the request; the hostname in the device id has the form `shelly<kind>-<suffix>`.)
+
+Client behaviour (probes with a harmless corrupted package, `scripts/client_probe.py`):
+- plain HTTP/1.1 with `Content-Length`: works; HTTP/1.0 response: works (a `200` to the `Range`
+  request is fine)
+- `302` redirect to another http URL: followed
+- chunked transfer encoding (no `Content-Length`): the Shelly resets the connection
+- `https://` URL: the Shelly does not even open a connection (tested with a self-signed server)
+
+So a hosted package must be served over plain HTTP, with `Content-Length`. Hosts that force HTTPS
+(`*.pages.dev` is reported to redirect, GitHub Pages does) cannot be used directly; a custom domain
+with HTTP allowed could. Not verified against Cloudflare itself.
+
+### Bootstrap firmware and adoption
+
+`bootstrap/shelly-gen1-bootstrap.yaml` is a generic first-boot ESPHome firmware (364 KB): no Wi-Fi
+settings, an access point `Shelly Setup` with captive portal, `api`, `ota` and
+`dashboard_import` (needs `esphome.project`; `name_add_mac_suffix` keeps several apart).
+- Converted on the rig through the stock updater: boots, starts the AP and captive portal.
+  Entering Wi-Fi in the portal was not tested (no way to join the AP from the server).
+- A variant with Wi-Fi baked in: after conversion the device advertises
+  `shelly-<mac>._esphomelib._tcp` with `package_import_url`, `project_name` and `project_version`
+  in its mDNS record, and ESPHome's dashboard on the server listed it under *importable* with that
+  URL. Adopting (the dashboard fetching the model's YAML from the URL) was not run; the URL in the
+  test was a placeholder.
+- ESPHome's own `esphome upload`/`run` cannot push to a stock Shelly (its upload code knows only
+  the `esphome` and `web_server` OTA platforms), so the package still has to be fetched by the
+  Shelly from a server.
+
 ## Test plan and status
 
 1. Spike on the rig: done.
@@ -312,7 +410,7 @@ the password). `scripts/rig_restore.sh` rewrites it in about 25 s.
 ## Open questions
 
 - Differences between the D1 mini (4 MB flash, other flash chip, USB power) and a real
-  Shelly 2.5, including its actual rboot header and sector contents (take a full
+  Shelly, including its actual rboot header and sector contents (take a full
   flash backup first).
 - Cold-boot case: if the watchdog were not armed when the stub starts, nothing would
   reset the chip after the install. Not observed in either flow.

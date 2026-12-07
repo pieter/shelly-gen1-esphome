@@ -11,7 +11,12 @@ import http.server, json, os, shutil, socketserver, ssl, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELLY, HOST = os.environ.get("SHELLY_IP", "192.168.0.76"), os.environ.get("HOST_IP", "192.168.0.50")
 mode = sys.argv[1]
-PORT = 8443 if mode == "https" else 8099
+for _ in range(60):                      # the previous probe leaves the board rebooting for a while
+    try:
+        urllib.request.urlopen(f"http://{os.environ.get('SHELLY_IP', '192.168.0.76')}/shelly", timeout=2); break
+    except Exception: time.sleep(3)
+time.sleep(3)
+PORT = 9443 if mode == "https" else 8099
 
 slot = bytearray(open(f"{HERE}/build/slot-bootstrap.bin", "rb").read()); slot[0x4030 + 100000] ^= 1     # corrupt: stub rejects
 open(f"{HERE}/build/probe-slot.bin", "wb").write(slot)
