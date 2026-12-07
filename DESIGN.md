@@ -250,7 +250,29 @@ part's `addr`/`addr1`/`src` fields were copied from the official manifest and no
 Per model we need only a small table (app name, boot-config address, limits), no Shelly
 blobs. The restore path does need Shelly's stock firmware, factory filesystem and
 bootloader, so those are fetched from Shelly at restore time (or taken from a local zip).
-Untested: a tiny or zero-length `fs` part, dropping the `addr` fields, other models.
+A second round of greedy elimination (`scripts/manifest_probe.py`, each trial built from
+the previous accepted manifest minus one thing; a rejected package leaves the board
+untouched) found the smallest accepted manifest on the 2.5:
+
+```json
+{"name": "switch25", "version": "<unseen>", "platform": "esp8266",
+ "parts": {"fw": {"src": "switch25.bin", "size": N, "cs_sha1": "..."},
+           "fs": {"src": "fs.bin", "size": 16, "cs_sha1": "..."}}}
+```
+
+| Dropped | Result |
+| --- | --- |
+| `build_id`, `build_timestamp` | accepted |
+| `cs_sha256` (both parts), `addr`/`addr1` (both parts), `type`/`fs_size` of the `fs` part | accepted |
+| `fs` part of 256 B and of 16 B (blank) | accepted |
+| `platform` | **rejected** |
+| `cs_sha1` of the `fw` part, or of the `fs` part | **rejected** |
+| `fs` part of 0 bytes | **rejected** |
+
+So `name`, `version`, `platform`, and for both parts `src`, `size` and `cs_sha1` are
+required; everything else is optional. The file layout in the zip (folder
+`<name>-<version>/`, manifest first, stored) was not varied. Untested: other models, a
+differently named folder, `fs` content other than blank.
 
 ### Hardware watchdog
 
