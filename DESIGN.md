@@ -359,8 +359,9 @@ needs ids on the relays and the current sensors. What the real motor showed:
   rollback after a detection never worked: the sensor updates every 0.5 s, so 0.3 s after the stop the old current is still read
   in the opposite circuit and the cover cancels the rollback as a welded relay. `obstacle_rollback: 0%` gives a clean stop.
   The sensitivity against a real obstacle was not tested.
-- **Unexplained:** one move after a flash stopped early (about 2 s, no log line); eight later moves, including the first
-  after a reboot, all stopped on target. Wall-switch events are now logged to catch a stray input.
+- **A stray stop:** one move after a flash stopped early (about 2 s, no log line). The owner had touched the wall rocker by
+  accident at about that time, and releasing it calls `cover.stop`, so that is the likely cause; the event was not logged
+  then. Eight later moves, including the first after a reboot, all stopped on target. Wall-switch events are now logged.
 
 ### A real Shelly 1 on stock 1.6.2 (2026-12-07)
 
