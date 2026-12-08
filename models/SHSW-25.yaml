@@ -38,14 +38,19 @@ sensor:
     irq_pin: GPIO16
     voltage:
       name: Voltage
+    # The ADE7953 measures the relays crosswise: channel B is relay 1, channel A is relay 2, and
+    # channel B reads its power with the opposite sign. Checked on a real shutter motor (about 0.52 A,
+    # 120 W): relay 1 on gave 0.53 A and -120 W on channel B, relay 2 on gave 0.53 A and +120 W on channel A.
     current_a:
-      name: Current 1
-    current_b:
       name: Current 2
+    current_b:
+      name: Current 1
     active_power_a:
-      name: Power 1
-    active_power_b:
       name: Power 2
+    active_power_b:
+      name: Power 1
+      filters:
+        - multiply: -1
   - platform: adc
     id: temp_analog
     pin: A0

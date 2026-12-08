@@ -328,12 +328,39 @@ up for 12 hours, a stock update offered. Read-only requests first; I changed not
   0.3 W), both inputs off.
 - **Relays:** switched through the API, each relay on for 3 s, twice (8 switchings): the state reports followed every command and
   the owner heard the clicks.
-- **Not covered:** a real load. With nothing connected the power readings cannot show whether `Power 1` is relay 1.
+- **Not covered that day:** a real load. With nothing connected the power readings could not show whether `Power 1` is relay 1.
   The ESPHome device database's Shelly 2.5 page says the two ADE7953 channels are swapped (relay 1 is measured by channel B,
-  relay 2 by channel A) and that channel B's power is inverted (it takes the absolute value). `models/SHSW-25.yaml` maps
-  `current_a`/`active_power_a` to "1" and `_b` to "2" and applies no sign correction, so if the database is right the
-  powers are swapped and `Power 2` would read negative. To settle it: connect a known load to one relay, switch it on and see
-  which entity moves and with which sign; then fix the YAML (this affects every Shelly 2.5 user of the adoption package).
+  relay 2 by channel A) and that channel B's power is inverted. `models/SHSW-25.yaml` then mapped `_a` to "1" and `_b` to "2"
+  with no sign correction.
+- **Settled on 2026-12-08 with a shutter motor** (see "A Shelly 2.5 as a shutter motor controller" below): the database was
+  right. Relay 1 (GPIO4) is measured by channel B and relay 2 (GPIO15) by channel A. Relay 1 on gave 0.53 A and about -120 W
+  on channel B; relay 2 on gave 0.53 A and about +120 W on channel A. `models/SHSW-25.yaml` now names the channels the other
+  way round and multiplies channel B's power by -1. Adopted units pick this up the next time their config is compiled (the
+  dashboard refreshes a git package after a day); the entity names do not change, only which relay each one follows.
+
+### A Shelly 2.5 as a shutter motor controller (2026-12-08)
+
+The owner's desk unit (`shelly-f33607`) went into a wall box to drive a roller shutter. It runs a config of its own, not the
+adoption package, using ESPHome's `current_based` cover (https://esphome.io/components/cover/current_based/), because the cover
+needs ids on the relays and the current sensors. What the real motor showed:
+- **Wiring and channels:** the motor drew 0.52 A (about 120 W) in both directions and idles at 0.018 A on the meter. The
+  motor's own limit switch ends each run by cutting the current, which the cover sees. Which relay was "up" depended on how the
+  motor was wired, so it is decided in the config; the channel mapping is the one in the section above.
+- **Interlock:** ESPHome's `interlock` only waits when it has to switch the other relay off itself. After a stop both relays are
+  already off, so a start could follow within milliseconds. The cover's open and close actions therefore switch the other relay
+  off and wait 300 ms before switching their own on. The relays are off at boot.
+- **Position:** the shutter does not move the whole time the motor runs. At the bottom the motor runs 7-8 s more to close the
+  slats, and going up from closed it runs about 8 s opening them before anything moves. One straight-line travel time left
+  a 50% move about 10% out in both directions. The durations are now the visible travel (20.2 s down, 21.7 s up, from partial moves judged by
+  eye, each about 10% uncertain); a full close still ends on the current drop, and a small script holds the position estimate at
+  0% for the 8.4 s delay when going up from closed. A 50% move then stopped at half the window in both directions.
+- **Obstacle detection:** the cover's obstacle check has no start-up delay, so keep the threshold well above the running current
+  (0.62 A here). Setting it below the running current for one flash showed that a detection stops the motor within 0.6 s. The
+  rollback after a detection never worked: the sensor updates every 0.5 s, so 0.3 s after the stop the old current is still read
+  in the opposite circuit and the cover cancels the rollback as a welded relay. `obstacle_rollback: 0%` gives a clean stop.
+  The sensitivity against a real obstacle was not tested.
+- **Unexplained:** one move after a flash stopped early (about 2 s, no log line); eight later moves, including the first
+  after a reboot, all stopped on target. Wall-switch events are now logged to catch a stray input.
 
 ### A real Shelly 1 on stock 1.6.2 (2026-12-07)
 
